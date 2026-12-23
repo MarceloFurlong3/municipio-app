@@ -3,6 +3,7 @@
 // ══════════════════════════════════════════════════════════════════════════════
 
 import { apiFetch, apiPost, toast, esc } from '../shared.js';
+import { cargarPedidos, accionPedido } from './pedidos-supa.js';
 
 let dataBHI = [];
 let dataPIB = [];
@@ -47,23 +48,44 @@ function switchTab(tab) {
 // ── CARGA ─────────────────────────────────────────────────────────────────────
 async function cargar(forzar = false) {
   document.getElementById('btn-refresh').style.opacity = '.4';
-  try {
-    const datos = await apiFetch('getSolicitudes');
-    if (datos.error) throw new Error(datos.error);
-    dataBHI = datos.bhi || [];
-    dataPIB = datos.pib || [];
+  // La planilla de Google y los pedidos nuevos (Supabase) se leen a la vez.
+  // Si falla una, se muestra la otra igual.
+  const [hoja, nuevos] = await Promise.allSettled([
+    apiFetch('getSolicitudes').then(d => { if (d.error) throw new Error(d.error); return d; }),
+    cargarPedidos(),
+  ]);
+  const errHoja   = hoja.status === 'rejected' ? hoja.reason.message : '';
+  const errNuevos = nuevos.status === 'rejected' ? nuevos.reason.message : '';
+  const h = hoja.value || {}, n = nuevos.value || {};
+  dataBHI = [...(h.bhi || []), ...(n.bhi || [])];
+  dataPIB = [...(h.pib || []), ...(n.pib || [])];
+  avisoCarga = [errHoja && `No se pudo leer la planilla de Google: ${errHoja}`,
+                errNuevos && `No se pudieron leer los pedidos nuevos: ${errNuevos}`].filter(Boolean).join(' · ');
+
+  if (errHoja && errNuevos) {
+    toast('❌ Error: ' + errHoja, 'err');
+    document.getElementById('cards-bhi').innerHTML = `<div class="empty">❌ ${esc(avisoCarga)}</div>`;
+    document.getElementById('cards-pib').innerHTML = `<div class="empty">❌ ${esc(avisoCarga)}</div>`;
+  } else {
     document.getElementById('badge-bhi').textContent = dataBHI.length;
     document.getElementById('badge-pib').textContent = dataPIB.length;
     renderCards('bhi');
     renderCards('pib');
-    if (forzar) toast('✅ Actualizado', 'ok');
-  } catch(e) {
-    toast('❌ Error: ' + e.message, 'err');
-    document.getElementById('cards-bhi').innerHTML = `<div class="empty">❌ ${e.message}</div>`;
-    document.getElementById('cards-pib').innerHTML = `<div class="empty">❌ ${e.message}</div>`;
+    if (forzar) toast(avisoCarga ? '⚠️ Actualizado en parte' : '✅ Actualizado', avisoCarga ? 'err' : 'ok');
   }
   document.getElementById('btn-refresh').style.opacity = '1';
   if (window.lucide) lucide.createIcons();
+}
+
+let avisoCarga = '';
+function htmlAviso() {
+  return avisoCarga ? `<div class="aviso-carga">⚠️ ${esc(avisoCarga)}</div>` : '';
+}
+
+// Las acciones de Cristian van a la planilla o a Supabase según de dónde salió el pedido
+function enviar(body) {
+  if (solicitudActual && solicitudActual.origen === 'supa') return accionPedido(solicitudActual.supaId, body);
+  return apiPost(body);
 }
 
 // ── HELPERS ───────────────────────────────────────────────────────────────────
@@ -215,6 +237,7 @@ function cardHTML(s, tipo) {
   const chips = [];
   if (s.presupuesto) chips.push(chipPresupuesto(s.presupuesto));
   if (s.memo_vale)   chips.push(chipMemoVale(s.memo_vale, tipo === 'pib' ? 'Vale' : 'Memo'));
+  if (s.ot)          chips.push(chipMemoVale(s.ot, 'OT'));
 
   const rechazoHTML = s.rechazo
     ? `<div style="display:flex;align-items:center;gap:6px;margin-top:8px;padding:6px 10px;background:#fff8f8;border-radius:8px;border:1px solid #fca5a5">
@@ -305,7 +328,7 @@ function renderCards(tipo) {
   });
 
   if (lista.length === 0) {
-    cont.innerHTML = `<div class="empty"><i data-lucide="inbox"></i>Sin solicitudes</div>`;
+    cont.innerHTML = htmlAviso() + `<div class="empty"><i data-lucide="inbox"></i>Sin solicitudes</div>`;
     if (window.lucide) lucide.createIcons();
     return;
   }
@@ -314,7 +337,7 @@ function renderCards(tipo) {
   try { localStorage.setItem(`orden-${tipo}`, orden); } catch(e) {}
   document.getElementById(`panel-${tipo}`)?.classList.toggle('modo-planilla', orden === 'planilla');
   if (orden === 'planilla') {
-    cont.innerHTML = renderPlanilla(lista, tipo);
+    cont.innerHTML = htmlAviso() + renderPlanilla(lista, tipo);
     activarArrastre(cont, tipo);
     cont.querySelectorAll('.fila-planilla').forEach(tr => {
       tr.addEventListener('click', () => abrirModal(tr.dataset.fila, tipo));
@@ -322,7 +345,7 @@ function renderCards(tipo) {
     if (window.lucide) lucide.createIcons();
     return;
   }
-  cont.innerHTML = renderGrupos(lista, tipo, orden);
+  cont.innerHTML = htmlAviso() + renderGrupos(lista, tipo, orden);
   cont.querySelectorAll('.card').forEach(card => {
     card.addEventListener('click', () => abrirModal(card.dataset.fila, tipo));
   });
@@ -367,7 +390,7 @@ const COLS_PLANILLA = [
   { k: 'id',           t: 'a',                  w: '6%',  td: (s, x) => `<td${x.estiloId}>${esc(s.id)}</td>` },
   { k: 'fecha',        t: 'FECHA DE SOLICITUD', w: '5%',  td: s => `<td>${esc(s.fecha)}</td>` },
   { k: 'ri',           t: 'RI',                 w: '4%',  td: s => `<td>${esc(s.ri)}</td>` },
-  { k: 'memo_vale',    t: 'MEMO/VALE',          w: '6%',  td: (s, x) => `<td>${linksCelda(s.memo_vale, x.tipo === 'pib' ? 'Vale' : 'Memo')}</td>` },
+  { k: 'memo_vale',    t: 'MEMO/VALE',          w: '6%',  td: (s, x) => `<td>${s.ot ? linksCelda(s.ot, 'OT') + ' ' : ''}${linksCelda(s.memo_vale, x.tipo === 'pib' ? 'Vale' : 'Memo')}</td>` },
   { k: 'presupuesto',  t: 'PRESUPUESTO',        w: '6%',  td: s => `<td>${linksCelda(s.presupuesto, 'Presup.')}</td>` },
   { k: 'aprobado',     t: 'APROBACION CARGA',   w: '5%',  td: s => `<td><span class="pl-check ${s.aprobado ? 'si' : ''}"></span></td>` },
   { k: 'tipo_oc',      t: 'OC',                 w: '5%',  td: s => `<td>${plDrop(s.tipo_oc)}</td>` },
@@ -404,7 +427,10 @@ function guardarOrden(tipo, orden) {
 }
 
 function renderPlanilla(lista, tipo) {
-  const filas = lista.slice().sort((a, b) => Number(a.fila) - Number(b.fila));
+  // Primero las filas de la hoja (por número de fila), después los pedidos nuevos (por número)
+  const clave = s => s.origen === 'supa' ? 1e9 + Number(s.supaId) : Number(s.fila);
+  const filas = lista.slice().sort((a, b) => clave(a) - clave(b));
+  const nNuevos = filas.filter(s => s.origen === 'supa').length;
   const porClave = Object.fromEntries(COLS_PLANILLA.map(c => [c.k, c]));
   const cols = ordenColumnas(tipo).map(k => porClave[k]);
   const colgroup = `<colgroup><col style="width:42px">${cols.map(c => `<col style="width:${c.w}">`).join('')}</colgroup>`;
@@ -420,11 +446,11 @@ function renderPlanilla(lista, tipo) {
     const x = { tipo, estiloId: cId && cId !== cFila ? ` style="background:${cId}"` : '' };
     return `
     <tr class="fila-planilla ${clase}" data-fila="${esc(s.fila)}"${estiloFila}>
-      <td class="pl-num">${esc(s.fila)}</td>${cols.map(c => c.td(s, x)).join('')}
+      <td class="pl-num${s.origen === 'supa' ? ' pl-nuevo' : ''}">${s.origen === 'supa' ? 'nuevo' : esc(s.fila)}</td>${cols.map(c => c.td(s, x)).join('')}
     </tr>`;
   }).join('');
   return `
-    <div class="planilla-nota">${filas.length} filas ${tipo.toUpperCase()} · el número de la izquierda es la fila de la hoja · arrastrá un título para mover la columna ·
+    <div class="planilla-nota">${filas.length} filas ${tipo.toUpperCase()}${nNuevos ? ` (${nNuevos} del formulario nuevo, al final, marcadas "nuevo")` : ''} · el número de la izquierda es la fila de la hoja · arrastrá un título para mover la columna ·
       <a href="#" data-reset-cols="${tipo}">orden original</a></div>
     <div class="planilla-wrap">
       <table class="planilla">
@@ -489,6 +515,8 @@ function abrirModal(fila, tipo) {
       <div class="modal-val">${esc(sol.oficina||'—')}</div>
     </div>
 
+    ${sol.origen === 'supa' ? bloqueFormularioNuevo(sol, tipo) : ''}
+
     <div class="modal-field modal-detalle-full">
       <div class="modal-label">Detalle del pedido</div>
       <div class="modal-val" style="white-space:pre-wrap">${esc(sol.detalle||'—')}</div>
@@ -544,6 +572,24 @@ function abrirModal(fila, tipo) {
   renderAcciones(sol);
   document.getElementById('modal-bg').classList.add('open');
   if (window.lucide) lucide.createIcons();
+}
+
+// Datos que trae el formulario 2027 y la planilla vieja no tenía
+function bloqueFormularioNuevo(sol, tipo) {
+  const campo = (label, val) => val ? `
+      <div class="modal-field">
+        <div class="modal-label">${label}</div>
+        <div class="modal-val">${esc(val)}</div>
+      </div>` : '';
+  const filas = tipo === 'pib'
+    ? [campo('Solicitante', sol.solicitante), campo('Correo', sol.correo), campo('RI de la OT', sol.ot_ris), campo('RI del vale', sol.vale_ris)]
+    : [campo('Tipo de servicio', sol.tipo_servicio), campo('Correo', sol.correo), campo('Legajo', sol.legajo), campo('Teléfono', sol.telefono)];
+  const ot = sol.ot ? `
+      <div class="modal-field">
+        <div class="modal-label">Orden de trabajo</div>
+        <div class="modal-val">${chipMemoVale(sol.ot, 'OT')}</div>
+      </div>` : '';
+  return `<div class="modal-row" style="flex-wrap:wrap">${filas.join('')}${ot}</div>`;
 }
 
 function cerrarModal() {
@@ -605,7 +651,7 @@ window._aprobar = async function() {
   const tipo = solicitudActual.tipo;
   setBtnLoading(true);
   try {
-    const r = await apiPost({ action: 'aprobar', fila: solicitudActual.fila, valor: true });
+    const r = await enviar({ action: 'aprobar', fila: solicitudActual.fila, valor: true });
     if (r.error) throw new Error(r.error);
     toast('✅ Aprobado', 'ok');
     solicitudActual.aprobado = true;
@@ -630,7 +676,7 @@ window._cambiarEstado = async function(estado) {
     }
     solicitudActual.num_suministro = num;
     setBtnLoading(true);
-    const rs = await apiPost({ action: 'setSuministro', fila: solicitudActual.fila, valor: num });
+    const rs = await enviar({ action: 'setSuministro', fila: solicitudActual.fila, valor: num });
     if (rs.error) { setBtnLoading(false); toast('❌ Error al guardar suministro', 'err'); return; }
   }
 
@@ -640,14 +686,14 @@ window._cambiarEstado = async function(estado) {
     if (!oc || !oc.trim()) { toast('⚠️ Ingresá la Orden de Compra primero', 'err'); return; }
     solicitudActual.oc = oc.trim();
     setBtnLoading(true);
-    const ro = await apiPost({ action: 'setOrdenCompra', fila: solicitudActual.fila, valor: oc.trim() });
+    const ro = await enviar({ action: 'setOrdenCompra', fila: solicitudActual.fila, valor: oc.trim() });
     if (ro.error) { setBtnLoading(false); toast('❌ Error al guardar OC', 'err'); return; }
   } else {
     setBtnLoading(true);
   }
 
   try {
-    const r = await apiPost({ action: 'cambiarEstado', fila: solicitudActual.fila, estado });
+    const r = await enviar({ action: 'cambiarEstado', fila: solicitudActual.fila, estado });
     if (r.error) throw new Error(r.error);
     toast('✅ ' + getEstadoLabel(estado), 'ok');
     solicitudActual.estado_flujo = estado;
@@ -663,7 +709,7 @@ window._rechazar = async function(motivo) {
   const tipo = solicitudActual.tipo;
   setBtnLoading(true);
   try {
-    const r = await apiPost({ action: 'rechazar', fila: solicitudActual.fila, motivo });
+    const r = await enviar({ action: 'rechazar', fila: solicitudActual.fila, motivo });
     if (r.error) throw new Error(r.error);
     toast('Rechazado: ' + motivo, 'err');
     solicitudActual.rechazo = motivo;
@@ -681,7 +727,7 @@ window._rechazarMotivo = async function() {
   setBtnLoading(true);
   try {
     // Bug fix: guardar el texto real en observaciones (Col N) + rechazar con 'Motivo Escrito'
-    const r = await apiPost({ action: 'rechazar', fila: solicitudActual.fila, motivo: 'Motivo Escrito', detalle: motivo.trim() });
+    const r = await enviar({ action: 'rechazar', fila: solicitudActual.fila, motivo: 'Motivo Escrito', detalle: motivo.trim() });
     if (r.error) throw new Error(r.error);
     toast('Rechazado', 'err');
     solicitudActual.rechazo = 'Motivo Escrito';
@@ -698,7 +744,7 @@ window._limpiarRechazo = async function() {
   const tipo = solicitudActual.tipo;
   setBtnLoading(true);
   try {
-    const r = await apiPost({ action: 'limpiarRechazo', fila: solicitudActual.fila });
+    const r = await enviar({ action: 'limpiarRechazo', fila: solicitudActual.fila });
     if (r.error) throw new Error(r.error);
     toast('✅ Rechazo limpiado', 'ok');
     solicitudActual.rechazo = '';
@@ -713,7 +759,7 @@ window._guardarSuministroModal = async function(input) {
   const valor = input.value.trim();
   input.disabled = true;
   try {
-    const r = await apiPost({ action: 'setSuministro', fila: solicitudActual.fila, valor });
+    const r = await enviar({ action: 'setSuministro', fila: solicitudActual.fila, valor });
     if (r.error) throw new Error(r.error);
     solicitudActual.num_suministro = valor;
     actualizarLocal(solicitudActual);
@@ -729,7 +775,7 @@ window._guardarOCModal = async function(input) {
   const valor = input.value.trim();
   input.disabled = true;
   try {
-    const r = await apiPost({ action: 'setOrdenCompra', fila: solicitudActual.fila, valor });
+    const r = await enviar({ action: 'setOrdenCompra', fila: solicitudActual.fila, valor });
     if (r.error) throw new Error(r.error);
     solicitudActual.oc = valor;
     actualizarLocal(solicitudActual);
@@ -747,7 +793,7 @@ window._eliminar = async function() {
   const tipo = solicitudActual.tipo;
   setBtnLoading(true);
   try {
-    const r = await apiPost({ action: 'eliminarSolicitud', fila: solicitudActual.fila });
+    const r = await enviar({ action: 'eliminarSolicitud', fila: solicitudActual.fila });
     if (r.error) throw new Error(r.error);
     toast('🗑 Movido al basurero', 'ok');
     // Quitar de la lista local
