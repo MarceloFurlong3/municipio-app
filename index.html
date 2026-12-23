@@ -219,6 +219,23 @@
       .content { max-width: 700px; margin: 0 auto; }
       .inicio-areas { max-width: 400px; }
     }
+
+    /* ── VISTA PLANILLA (igual que Solicitudes Generales) ── */
+    .planilla-wrap { overflow: auto; max-height: calc(100vh - 210px); border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; }
+    .planilla { border-collapse: collapse; font-family: Arial, sans-serif; font-size: 12px; color: #111; min-width: 1400px; width: 100%; }
+    .planilla th { position: sticky; top: 0; z-index: 2; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; font-weight: 700; white-space: nowrap; }
+    .planilla td { border: 1px solid #d9dee5; padding: 4px 8px; vertical-align: top; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+    .planilla td.pl-largo { white-space: normal; min-width: 220px; }
+    .planilla td.pl-id { font-weight: 700; position: sticky; left: 0; z-index: 1; background: inherit; }
+    .planilla tr.fila-planilla { cursor: pointer; background: #fff; }
+    .planilla tr.fila-planilla:hover td { outline: 1px solid #2563eb; outline-offset: -1px; }
+    .planilla a { color: #1d4ed8; }
+    .planilla tr.pl-firma    { background: rgb(173,217,230); }
+    .planilla tr.pl-iniciado { background: rgb(245,255,176); }
+    .planilla tr.pl-fisico   { background: rgb(255,215,145); }
+    .planilla tr.pl-oc       { background: #c1f9b8; }
+    .planilla tr.pl-rechazo  { background: rgb(255,63,63); }
+    .planilla-nota { font-size: 11px; color: #64748b; margin: 0 0 6px; }
   </style>
   <style>
     @media print {
@@ -314,6 +331,7 @@
         <option value="sector">Por sector</option>
         <option value="fecha">Por fecha</option>
         <option value="ri">Por RI</option>
+        <option value="planilla">Vista planilla</option>
       </select>
     </div>
     <div class="cards" id="cards-bhi">
@@ -337,6 +355,7 @@
         <option value="fecha">Por fecha</option>
         <option value="ri">Por RI</option>
         <option value="sector">Por sector</option>
+        <option value="planilla">Vista planilla</option>
       </select>
     </div>
     <div class="cards" id="cards-pib">

@@ -20,6 +20,13 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('buscar-pib').addEventListener('input', () => renderCards('pib'));
   document.getElementById('filtro-estado-bhi').addEventListener('change', () => renderCards('bhi'));
   document.getElementById('filtro-estado-pib').addEventListener('change', () => renderCards('pib'));
+  ['bhi','pib'].forEach(t => {
+    try {
+      const guardada = localStorage.getItem(`orden-${t}`);
+      const sel = document.getElementById(`orden-${t}`);
+      if (guardada && sel && [...sel.options].some(o => o.value === guardada)) sel.value = guardada;
+    } catch(e) {}
+  });
   document.getElementById('orden-bhi').addEventListener('change', () => renderCards('bhi'));
   document.getElementById('orden-pib').addEventListener('change', () => renderCards('pib'));
 
@@ -304,11 +311,75 @@ function renderCards(tipo) {
   }
 
   const orden = (document.getElementById(`orden-${tipo}`)?.value) || (tipo === 'bhi' ? 'sector' : 'estado');
+  try { localStorage.setItem(`orden-${tipo}`, orden); } catch(e) {}
+  if (orden === 'planilla') {
+    cont.innerHTML = renderPlanilla(lista, tipo);
+    cont.querySelectorAll('.fila-planilla').forEach(tr => {
+      tr.addEventListener('click', () => abrirModal(tr.dataset.fila, tipo));
+    });
+    if (window.lucide) lucide.createIcons();
+    return;
+  }
   cont.innerHTML = renderGrupos(lista, tipo, orden);
   cont.querySelectorAll('.card').forEach(card => {
     card.addEventListener('click', () => abrirModal(card.dataset.fila, tipo));
   });
   if (window.lucide) lucide.createIcons();
+}
+
+// ── VISTA PLANILLA ────────────────────────────────────────────────────────────
+// Misma lectura que la hoja "Solicitudes Generales": una fila por solicitud,
+// en el orden de la hoja y con los colores que ponen los scripts.
+function clasePlanilla(s) {
+  const e = s.estado_flujo || '';
+  if (s.rechazo) return 'pl-rechazo';
+  if (s.tipo_oc === 'solo al mail' || s.tipo_oc === 'mail y delegaciones') return 'pl-oc';
+  if (e === 'pase a fisico') return 'pl-fisico';
+  if (e === 'Iniciado' || e === 'aprobado') return 'pl-iniciado';
+  if (e === 'Pase a Firma') return 'pl-firma';
+  return '';
+}
+
+function linksCelda(v, etiqueta) {
+  if (!v) return '';
+  const partes = String(v).split(/[\s,\n]+/).filter(Boolean);
+  const urls = partes.filter(p => esURL(p));
+  const texto = partes.filter(p => !esURL(p)).join(' ');
+  const links = urls.map((u, i) =>
+    `<a href="${esc(u)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${etiqueta}${urls.length > 1 ? ' ' + (i + 1) : ''}</a>`
+  ).join(' ');
+  return [links, esc(texto)].filter(Boolean).join(' ');
+}
+
+function renderPlanilla(lista, tipo) {
+  const filas = lista.slice().sort((a, b) => Number(a.fila) - Number(b.fila));
+  const etiquetaMemo = tipo === 'pib' ? 'Vale' : 'Memo';
+  const cab = ['ID', 'Fecha', 'RI', 'Memo/Vale', 'Presupuesto', 'Aprob.', 'N° Suministro',
+               'Estado', 'Rechazo', 'Orden de Compra', 'Oficina/Sección', 'Detalle', 'Observaciones'];
+  const cuerpo = filas.map(s => `
+    <tr class="fila-planilla ${clasePlanilla(s)}" data-fila="${esc(s.fila)}">
+      <td class="pl-id">${esc(s.id)}</td>
+      <td>${esc(s.fecha)}</td>
+      <td>${esc(s.ri)}</td>
+      <td>${linksCelda(s.memo_vale, etiquetaMemo)}</td>
+      <td>${linksCelda(s.presupuesto, 'Presup.')}</td>
+      <td style="text-align:center">${s.aprobado ? '☑' : '☐'}</td>
+      <td>${esc(s.num_suministro)}</td>
+      <td>${esc(s.estado_flujo)}</td>
+      <td>${esc(s.rechazo)}</td>
+      <td>${esc(s.oc)}</td>
+      <td title="${esc(s.oficina)}">${esc(s.oficina)}</td>
+      <td class="pl-largo">${esc(s.detalle)}</td>
+      <td class="pl-largo">${esc(s.observaciones)}</td>
+    </tr>`).join('');
+  return `
+    <div class="planilla-nota">${filas.length} filas · mismo orden y colores que la hoja Solicitudes Generales · tocá una fila para abrirla</div>
+    <div class="planilla-wrap">
+      <table class="planilla">
+        <thead><tr>${cab.map(c => `<th>${c}</th>`).join('')}</tr></thead>
+        <tbody>${cuerpo}</tbody>
+      </table>
+    </div>`;
 }
 
 // ── MODAL ─────────────────────────────────────────────────────────────────────
