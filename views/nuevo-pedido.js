@@ -81,12 +81,16 @@ const CSS = `
   .np-resultado { white-space: pre-wrap; font-size: 11px; background: #f8fafd; border: 1px solid #e2e8f4; border-radius: 10px; padding: 10px; }
 `;
 
+// Estilos compartidos con el formulario de servicios (nuevo-servicio.js)
+export function ponerCSS() {
+  if (document.getElementById('np-css')) return;
+  const st = document.createElement('style'); st.id = 'np-css'; st.textContent = CSS;
+  document.head.appendChild(st);
+}
+
 export function montarNuevoPedido(cont) {
   const prueba = new URLSearchParams(location.search).get('prueba') === '1';
-  if (!document.getElementById('np-css')) {
-    const st = document.createElement('style'); st.id = 'np-css'; st.textContent = CSS;
-    document.head.appendChild(st);
-  }
+  ponerCSS();
   const campo = (id, label, ayuda, input) => `
     <div class="np-card">
       <label class="np-label" for="np-${id}">${label}</label>

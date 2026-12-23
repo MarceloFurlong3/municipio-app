@@ -299,7 +299,16 @@
       <div class="area-ico sol">➕</div>
       <div class="area-info">
         <div class="area-nombre">Nuevo pedido</div>
-        <div class="area-desc">Formulario 2027</div>
+        <div class="area-desc">Formulario 2027 · PIB</div>
+      </div>
+      <span class="area-arrow">›</span>
+    </div>
+
+    <div class="area-card sol" onclick="entrarArea('servicio')">
+      <div class="area-ico sol">🔧</div>
+      <div class="area-info">
+        <div class="area-nombre">Pedido de servicio</div>
+        <div class="area-desc">Formulario 2027 · BHI</div>
       </div>
       <span class="area-arrow">›</span>
     </div>
@@ -397,6 +406,7 @@
 
   <!-- NUEVO PEDIDO (formulario 2027) -->
   <div class="content" id="panel-nuevo"></div>
+  <div class="content" id="panel-servicio"></div>
 
   <div style="height:70px"></div>
 
@@ -473,7 +483,9 @@
   import { montarTalleres }    from './views/talleres.js';
   import { montarLubricentro } from './views/lubricentro.js';
   import { montarNuevoPedido } from './views/nuevo-pedido.js';
+  import { montarNuevoServicio } from './views/nuevo-servicio.js';
   let nuevoCargado = false;
+  let servicioCargado = false;
 
   let depositoCargado    = false;
   let flotaSolCargada    = false;
@@ -569,10 +581,16 @@
       activarBtnSol('nav-sol-solicitudes');
     } else if (area === 'nuevo') {
       document.getElementById('nav-titulo').textContent = 'Nuevo pedido';
-      document.getElementById('nav-subtitulo').textContent = 'Formulario 2027';
+      document.getElementById('nav-subtitulo').textContent = 'Formulario 2027 · PIB';
       document.getElementById('btn-basurero').style.display = 'none';
       activarPanel('panel-nuevo');
       if (!nuevoCargado) { nuevoCargado = true; montarNuevoPedido(document.getElementById('panel-nuevo')); }
+    } else if (area === 'servicio') {
+      document.getElementById('nav-titulo').textContent = 'Pedido de servicio';
+      document.getElementById('nav-subtitulo').textContent = 'Formulario 2027 · BHI';
+      document.getElementById('btn-basurero').style.display = 'none';
+      activarPanel('panel-servicio');
+      if (!servicioCargado) { servicioCargado = true; montarNuevoServicio(document.getElementById('panel-servicio')); }
     } else if (area === 'lubricentro') {
       document.getElementById('nav-titulo').textContent = 'Lubricentro';
       document.getElementById('nav-subtitulo').textContent = 'Aceites · Service';
