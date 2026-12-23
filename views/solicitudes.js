@@ -43,10 +43,10 @@ async function cargar(forzar = false) {
   document.getElementById('btn-refresh').style.opacity = '.4';
   // La planilla de Google y los pedidos nuevos (Supabase) se leen a la vez.
   // Si falla una, se muestra la otra igual.
-  const [hoja, nuevos] = await Promise.allSettled([
-    apiFetch('getSolicitudes').then(d => { if (d.error) throw new Error(d.error); return d; }),
-    cargarPedidos(),
-  ]);
+  // Desde 23/12/2026 (pedido de Marcelo): solo los pedidos de los formularios
+  // nuevos (Supabase). Las solicitudes viejas siguen en la planilla de Google.
+  const hoja = { status: 'fulfilled', value: {} };
+  const [nuevos] = await Promise.allSettled([cargarPedidos()]);
   const errHoja   = hoja.status === 'rejected' ? hoja.reason.message : '';
   const errNuevos = nuevos.status === 'rejected' ? nuevos.reason.message : '';
   const h = hoja.value || {}, n = nuevos.value || {};
@@ -443,7 +443,7 @@ function renderPlanilla(lista, tipo) {
     </tr>`;
   }).join('');
   return `
-    <div class="planilla-nota">${filas.length} filas ${tipo.toUpperCase()}${nNuevos ? ` (${nNuevos} del formulario nuevo, al final, marcadas "nuevo")` : ''} · el número de la izquierda es la fila de la hoja · arrastrá un título para mover la columna ·
+    <div class="planilla-nota">${filas.length} pedidos ${tipo.toUpperCase()} · las solicitudes anteriores siguen en la planilla de Google · arrastrá un título para mover la columna ·
       <a href="#" data-reset-cols="${tipo}">orden original</a></div>
     <div class="planilla-wrap">
       <table class="planilla">
@@ -813,10 +813,9 @@ window.abrirBasurero = async function() {
   document.body.appendChild(overlay);
 
   // Eliminados de la planilla y de los formularios nuevos, juntos
-  const [hoja, nuevos] = await Promise.allSettled([
-    apiPost({ action: 'getEliminadas' }).then(r => { if (r.error) throw new Error(r.error); return r.eliminadas || []; }),
-    cargarEliminados(),
-  ]);
+  // Solo el basurero de los pedidos nuevos (las viejas quedan en la planilla de Google)
+  const hoja = { status: 'fulfilled', value: [] };
+  const [nuevos] = await Promise.allSettled([cargarEliminados()]);
   const el = document.getElementById('bas-lista');
   const lista = [
     ...(nuevos.status === 'fulfilled' ? nuevos.value : []),
