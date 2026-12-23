@@ -1,6 +1,6 @@
 -- ══════════════════════════════════════════════════════════════════════════════
 -- Tabla de pedidos 2027 (reemplaza Google Forms + hoja Solicitudes Generales)
--- NO aplicado todavía. Correr en Supabase solo con el OK de Marcelo.
+-- Aplicado en Supabase (proyecto sugkmcdngvtvwzglodkh) el 23/12/2026 con el OK de Marcelo.
 -- ══════════════════════════════════════════════════════════════════════════════
 
 -- Contador por tipo y año: BHI-0001-27, PIB-0001-27... (se reinicia cada año,
@@ -52,7 +52,7 @@ create table if not exists pedidos (
 
 -- Asigna el número al insertar, sin saltos ni repetidos aunque entren dos a la vez
 create or replace function pedidos_asignar_numero() returns trigger
-language plpgsql as $$
+language plpgsql security definer set search_path = public as $$
 declare
   a integer := extract(year from (now() at time zone 'America/Argentina/Buenos_Aires'))::int;
   n integer;
@@ -74,7 +74,16 @@ values ('pedidos-fotos', 'pedidos-fotos', true, 614400,
         array['image/jpeg', 'image/png', 'image/webp', 'application/pdf'])
 on conflict (id) do nothing;
 
--- Seguridad (RLS): decidir con Marcelo antes de aplicar, según qué key usa
--- SUPA_MUNICIPIO_KEY en Vercel (si es la service key, no hacen falta políticas).
+-- Seguridad (RLS). La app entra por /api/proxy y /api/subir con SUPA_MUNICIPIO_KEY.
+-- Las políticas sirven sea anon key o service key. No se puede borrar (se usa "eliminado").
 alter table pedidos enable row level security;
-alter table pedidos_contador enable row level security;
+alter table pedidos_contador enable row level security;   -- sin políticas: solo lo toca el trigger
+
+create policy pedidos_leer      on pedidos for select to anon, authenticated using (true);
+create policy pedidos_cargar    on pedidos for insert to anon, authenticated
+  with check (estado = 'Pendiente' and aprobado = false and eliminado = false);
+create policy pedidos_modificar on pedidos for update to anon, authenticated using (true) with check (true);
+
+-- Fotos: solo se pueden subir a este bucket (no borrar ni pisar)
+create policy pedidos_fotos_subir on storage.objects for insert to anon, authenticated
+  with check (bucket_id = 'pedidos-fotos');
