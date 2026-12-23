@@ -294,6 +294,15 @@
       </div>
       <span class="area-arrow">›</span>
     </div>
+
+    <div class="area-card sol" onclick="entrarArea('nuevo')">
+      <div class="area-ico sol">➕</div>
+      <div class="area-info">
+        <div class="area-nombre">Nuevo pedido</div>
+        <div class="area-desc">Formulario 2027</div>
+      </div>
+      <span class="area-arrow">›</span>
+    </div>
   </div>
 </div>
 
@@ -386,6 +395,9 @@
   <!-- LUBRICENTRO -->
   <div class="content" id="panel-lubricentro"></div>
 
+  <!-- NUEVO PEDIDO (formulario 2027) -->
+  <div class="content" id="panel-nuevo"></div>
+
   <div style="height:70px"></div>
 
   <!-- Bottom nav área Solicitudes -->
@@ -460,6 +472,8 @@
   import { montarDeposito }    from './views/deposito.js';
   import { montarTalleres }    from './views/talleres.js';
   import { montarLubricentro } from './views/lubricentro.js';
+  import { montarNuevoPedido } from './views/nuevo-pedido.js';
+  let nuevoCargado = false;
 
   let depositoCargado    = false;
   let flotaSolCargada    = false;
@@ -553,6 +567,12 @@
       document.getElementById('nav-sol').style.display = 'flex';
       activarPanel('panel-bhi');
       activarBtnSol('nav-sol-solicitudes');
+    } else if (area === 'nuevo') {
+      document.getElementById('nav-titulo').textContent = 'Nuevo pedido';
+      document.getElementById('nav-subtitulo').textContent = 'Formulario 2027';
+      document.getElementById('btn-basurero').style.display = 'none';
+      activarPanel('panel-nuevo');
+      if (!nuevoCargado) { nuevoCargado = true; montarNuevoPedido(document.getElementById('panel-nuevo')); }
     } else if (area === 'lubricentro') {
       document.getElementById('nav-titulo').textContent = 'Lubricentro';
       document.getElementById('nav-subtitulo').textContent = 'Aceites · Service';
