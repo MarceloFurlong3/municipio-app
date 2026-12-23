@@ -19,7 +19,7 @@ create table if not exists pedidos (
   creado           timestamptz not null default now(),
 
   -- Lo que carga el formulario
-  correo           text not null,
+  correo           text,              -- opcional: para mandarle el pedido por mail
   sector           text not null,
   solicitante      text not null,
   ri               text not null,

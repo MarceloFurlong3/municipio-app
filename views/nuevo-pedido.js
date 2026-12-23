@@ -34,7 +34,8 @@ export function listaRI(v) {
 
 export function validarPedido(d) {
   const err = {};
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(d.correo || '').trim())) err.correo = 'Poné un correo válido.';
+  const correo = String(d.correo || '').trim();   // opcional: solo sirve para mandarle el pedido por mail
+  if (correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) err.correo = 'Ese correo no es válido. Corregilo o dejalo vacío.';
   if (!String(d.sector || '').trim()) err.sector = 'Elegí o escribí el sector.';
   if (String(d.solicitante || '').trim().length < 3) err.solicitante = 'Poné quién pide.';
   if (!riValido(d.ri)) err.ri = 'RI inválido (ejemplos: T682, X412, C1234).';
@@ -97,7 +98,7 @@ export function montarNuevoPedido(cont) {
   cont.innerHTML = `
     <form class="np" id="np-form" novalidate>
       ${prueba ? '<div class="np-prueba">Modo prueba: no se guarda ni se sube nada.</div>' : ''}
-      ${campo('correo', 'Correo', '', '<input type="email" id="np-correo" autocomplete="email">')}
+      ${campo('correo', 'Correo (opcional)', 'Para que te llegue el pedido al mail.', '<input type="email" id="np-correo" autocomplete="email">')}
       ${campo('sector', 'Sector', 'Elegí de la lista o escribilo.', `
         <input type="text" id="np-sector" list="np-sectores">
         <datalist id="np-sectores">${SECTORES.map(s => `<option value="${s}">`).join('')}</datalist>`)}
@@ -158,7 +159,7 @@ export function montarNuevoPedido(cont) {
     }
     const fila = {
       tipo: TIPO,
-      correo: d.correo, sector: d.sector, solicitante: d.solicitante, ri: d.ri,
+      correo: d.correo || null, sector: d.sector, solicitante: d.solicitante, ri: d.ri,
       ot_ris: listaRI(d.ot_ris),
       vale_ris: listaRI(d.vale_ris),
       detalle: d.detalle,
