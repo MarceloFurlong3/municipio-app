@@ -252,8 +252,6 @@ function getSolicitudes() {
     if (lastRow < 2) return { bhi: [], pib: [] };
 
     const rows = sh.getRange(2, 1, lastRow - 1, 25).getDisplayValues();
-    // Colores reales de la hoja (col A = ID, col B = resto de la fila) para la vista planilla
-    const colores = sh.getRange(2, 1, lastRow - 1, 2).getBackgrounds();
     const bhi = [], pib = [];
 
     rows.forEach(function(r, i) {
@@ -278,9 +276,7 @@ function getSolicitudes() {
         observaciones:  r[13],  // Col N
         fecha_iniciado: r[22],  // Col W
         fecha_aprobado: r[23],  // Col X
-        fecha_fisico:   r[24],  // Col Y
-        color_id:       colores[i][0],  // fondo Col A
-        color:          colores[i][1]   // fondo Col B (color de la fila)
+        fecha_fisico:   r[24]   // Col Y
       };
 
       if (id.toUpperCase().startsWith('BHI')) bhi.push(sol);
