@@ -7,7 +7,7 @@
 
 import { subirFoto, toast, esc } from '../shared.js';
 
-// Prefijo del número (BHI o PIB). PENDIENTE: confirmar con Marcelo cuál es este formulario.
+// Prefijo del número: PIB (confirmado por Marcelo 23/12). Queda PIB-0001-27.
 const TIPO = 'PIB';
 
 const SECTORES = ['ALMACEN DE REPUESTOS', 'ELECTROMECANICA', 'HERRERIA', 'LUBRICENTRO',
