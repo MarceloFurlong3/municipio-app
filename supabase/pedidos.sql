@@ -18,10 +18,15 @@ create table if not exists pedidos (
   tipo             text not null check (tipo in ('BHI', 'PIB')),
   creado           timestamptz not null default now(),
 
-  -- Lo que carga el formulario
-  correo           text,              -- opcional: para mandarle el pedido por mail
-  sector           text not null,
-  solicitante      text not null,
+  -- Lo que cargan los formularios (PIB = pedido interno, BHI = pedido de servicio)
+  correo           text,              -- PIB: opcional. BHI: obligatorio (lo controla el formulario)
+  sector           text,              -- PIB
+  solicitante      text,              -- PIB
+  oficina          text,              -- BHI
+  tipo_servicio    text check (tipo_servicio in ('REPARACION', 'REPUESTOS', 'MANTENIMIENTO', 'SERVICE')),  -- BHI
+  memo_url         text,              -- BHI: foto o PDF del memo
+  legajo           text,              -- BHI
+  telefono         text,              -- BHI: opcional, para avisar el pedido
   ri               text not null,
   ot_url           text,              -- foto o PDF de la orden de trabajo
   ot_ris           text[] not null default '{}',
