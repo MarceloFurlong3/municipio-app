@@ -19,9 +19,11 @@ const MAX_PRESUPUESTOS = 5;
 export function normalizarRI(v) {
   return String(v || '').toUpperCase().replace(/[\s-]/g, '');
 }
+// RI: una letra y 3 números, obligatorio (pedido de Marcelo 23/12). Ej: T682, X412, V094.
 export function riValido(v) {
-  return /^[A-Z]{0,2}\d{1,4}$/.test(normalizarRI(v));
+  return /^[A-Z]\d{3}$/.test(normalizarRI(v));
 }
+export const MSJ_RI = 'El RI es una letra y 3 números (ej: T682, V094, X412).';
 export function esX412(v) {
   return normalizarRI(v) === 'X412';
 }
@@ -38,13 +40,13 @@ export function validarPedido(d) {
   if (correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) err.correo = 'Ese correo no es válido. Corregilo o dejalo vacío.';
   if (!String(d.sector || '').trim()) err.sector = 'Elegí o escribí el sector.';
   if (String(d.solicitante || '').trim().length < 3) err.solicitante = 'Poné quién pide.';
-  if (!riValido(d.ri)) err.ri = 'RI inválido (ejemplos: T682, X412, C1234).';
+  if (!riValido(d.ri)) err.ri = MSJ_RI;
 
   // Orden de trabajo y vale: pueden decir X412, pero entonces hay que poner los RI de los vehículos
   const reglaRI = (campo, lista, de, en) => {
     if (!lista.length) { err[campo] = `Poné el RI ${de}.`; return; }
     const malos = lista.filter(r => !riValido(r));
-    if (malos.length) { err[campo] = `RI inválido: ${malos.join(', ')}.`; return; }
+    if (malos.length) { err[campo] = `RI mal escrito: ${malos.join(', ')}. ${MSJ_RI}`; return; }
     const usaX412 = lista.some(esX412) || esX412(d.ri);
     if (usaX412 && !lista.some(r => !esX412(r))) {
       err[campo] = `Si es X412, especificá también los RI de los vehículos ${en}.`;
@@ -107,7 +109,7 @@ export function montarNuevoPedido(cont) {
         <input type="text" id="np-sector" list="np-sectores">
         <datalist id="np-sectores">${SECTORES.map(s => `<option value="${s}">`).join('')}</datalist>`)}
       ${campo('solicitante', 'Solicitante', 'Nombre de quien hace el pedido.', '<input type="text" id="np-solicitante">')}
-      ${campo('ri', 'RI', 'Registro interno del vehículo o equipo. Puede ser X412.', '<input type="text" id="np-ri" placeholder="Ej: T682">')}
+      ${campo('ri', 'RI', 'Una letra y 3 números. Puede ser X412.', '<input type="text" id="np-ri" placeholder="Ej: T682" maxlength="4" autocapitalize="characters">')}
       <div class="np-card">
         <span class="np-label">Orden de trabajo</span>
         <div class="np-ayuda">Puede tener X412, pero se deben especificar los RI.</div>

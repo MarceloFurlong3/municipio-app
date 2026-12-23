@@ -5,7 +5,8 @@
 // ══════════════════════════════════════════════════════════════════════════════
 
 import { subirFoto, toast, esc } from '../shared.js';
-import { normalizarRI, riValido, ponerCSS } from './nuevo-pedido.js';
+import { normalizarRI, riValido, ponerCSS, MSJ_RI } from './nuevo-pedido.js';
+import { OFICINAS, textoOficina, buscarOficina } from './oficinas.js';
 
 // Prefijo del número: BHI (a confirmar por Marcelo). Queda BHI-0001-27.
 const TIPO = 'BHI';
@@ -25,8 +26,9 @@ const MIN_DESCRIPCION = 15;
 export function validarServicio(d) {
   const err = {};
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(d.correo || '').trim())) err.correo = 'Poné un correo válido.';
-  if (String(d.oficina || '').trim().length < 2) err.oficina = 'Poné la oficina.';
-  if (!riValido(d.ri)) err.ri = 'RI inválido (ejemplos: T682, X412, C1234).';
+  if (!String(d.oficina || '').trim()) err.oficina = 'Elegí la oficina de la lista.';
+  else if (!buscarOficina(d.oficina)) err.oficina = 'Esa oficina no está en la lista. Elegila de las opciones.';
+  if (!riValido(d.ri)) err.ri = MSJ_RI;
   if (!TIPOS_SERVICIO[d.tipo_servicio]) err.tipo_servicio = 'Elegí el tipo de servicio.';
   const desc = String(d.descripcion || '').trim();
   if (desc.length < MIN_DESCRIPCION) {
@@ -60,8 +62,10 @@ export function montarNuevoServicio(cont) {
     <form class="np" id="ns-form" novalidate>
       ${prueba ? '<div class="np-prueba">Modo prueba: no se guarda ni se sube nada.</div>' : ''}
       ${campo('correo', 'Correo', '', '<input type="email" id="ns-correo" autocomplete="email">')}
-      ${campo('oficina', 'Oficina', '', '<input type="text" id="ns-oficina">')}
-      ${campo('ri', 'RI', 'Registro interno del vehículo o equipo.', '<input type="text" id="ns-ri" placeholder="Ej: T682">')}
+      ${campo('oficina', 'Oficina', 'Escribí parte del nombre o el número y elegila de la lista.', `
+        <input type="text" id="ns-oficina" list="ns-oficinas" autocomplete="off">
+        <datalist id="ns-oficinas">${OFICINAS.map(o => `<option value="${esc(textoOficina(o))}">`).join('')}</datalist>`)}
+      ${campo('ri', 'RI', 'Una letra y 3 números.', '<input type="text" id="ns-ri" placeholder="Ej: T682" maxlength="4" autocapitalize="characters">')}
       ${campo('tipo_servicio', 'Tipo de servicio', '', `
         <select id="ns-tipo_servicio">
           <option value="">Elegí una opción</option>
@@ -85,7 +89,7 @@ export function montarNuevoServicio(cont) {
 
   const leer = () => ({
     correo: $('correo').value.trim(),
-    oficina: $('oficina').value.trim().toUpperCase(),
+    oficina: buscarOficina($('oficina').value) || $('oficina').value.trim(),
     ri: normalizarRI($('ri').value),
     tipo_servicio: $('tipo_servicio').value,
     descripcion: $('descripcion').value.trim(),
