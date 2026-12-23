@@ -54,8 +54,31 @@ function fechaHoy() {
 }
 
 // ── GET: getSolicitudes ────────────────────────────────────────────────────────
+// Colores de fondo reales de la hoja (col A y B) para la vista planilla
+function aHex(c) {
+  if (!c) return '#ffffff';
+  const h = v => Math.round((v || 0) * 255).toString(16).padStart(2, '0');
+  return '#' + h(c.red) + h(c.green) + h(c.blue);
+}
+async function leerColores(sheets) {
+  try {
+    const r = await sheets.spreadsheets.get({
+      spreadsheetId: SS_ID,
+      ranges: [`'${HOJA_SOL}'!A2:B2000`],
+      fields: 'sheets.data.rowData.values.effectiveFormat.backgroundColor',
+    });
+    const filas = r.data.sheets?.[0]?.data?.[0]?.rowData || [];
+    return filas.map(f => (f.values || []).map(v => aHex(v.effectiveFormat?.backgroundColor)));
+  } catch (e) {
+    return []; // si falla, la app calcula el color por estado
+  }
+}
+
 async function getSolicitudes(sheets) {
-  const rows = await leerRango(sheets, HOJA_SOL, 'A2:Y2000');
+  const [rows, colores] = await Promise.all([
+    leerRango(sheets, HOJA_SOL, 'A2:Y2000'),
+    leerColores(sheets),
+  ]);
   const bhi = [], pib = [];
   rows.forEach((r, i) => {
     const id = String(r[0] || '').trim();
@@ -77,7 +100,9 @@ async function getSolicitudes(sheets) {
       observaciones:  r[13] || '',
       fecha_iniciado: r[22] || '',
       fecha_aprobado: r[23] || '',
-      fecha_fisico:   r[24] || ''
+      fecha_fisico:   r[24] || '',
+      color_id:       colores[i]?.[0] || '',
+      color:          colores[i]?.[1] || ''
     };
     if (id.toUpperCase().startsWith('BHI')) bhi.push(sol);
     else if (id.toUpperCase().startsWith('PIB')) pib.push(sol);

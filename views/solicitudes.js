@@ -20,6 +20,13 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('buscar-pib').addEventListener('input', () => renderCards('pib'));
   document.getElementById('filtro-estado-bhi').addEventListener('change', () => renderCards('bhi'));
   document.getElementById('filtro-estado-pib').addEventListener('change', () => renderCards('pib'));
+  ['bhi','pib'].forEach(t => {
+    try {
+      const guardada = localStorage.getItem(`orden-${t}`);
+      const sel = document.getElementById(`orden-${t}`);
+      if (guardada && sel && [...sel.options].some(o => o.value === guardada)) sel.value = guardada;
+    } catch(e) {}
+  });
   document.getElementById('orden-bhi').addEventListener('change', () => renderCards('bhi'));
   document.getElementById('orden-pib').addEventListener('change', () => renderCards('pib'));
 
@@ -304,11 +311,150 @@ function renderCards(tipo) {
   }
 
   const orden = (document.getElementById(`orden-${tipo}`)?.value) || (tipo === 'bhi' ? 'sector' : 'estado');
+  try { localStorage.setItem(`orden-${tipo}`, orden); } catch(e) {}
+  document.getElementById(`panel-${tipo}`)?.classList.toggle('modo-planilla', orden === 'planilla');
+  if (orden === 'planilla') {
+    cont.innerHTML = renderPlanilla(lista, tipo);
+    activarArrastre(cont, tipo);
+    cont.querySelectorAll('.fila-planilla').forEach(tr => {
+      tr.addEventListener('click', () => abrirModal(tr.dataset.fila, tipo));
+    });
+    if (window.lucide) lucide.createIcons();
+    return;
+  }
   cont.innerHTML = renderGrupos(lista, tipo, orden);
   cont.querySelectorAll('.card').forEach(card => {
     card.addEventListener('click', () => abrirModal(card.dataset.fila, tipo));
   });
   if (window.lucide) lucide.createIcons();
+}
+
+// ── VISTA PLANILLA ────────────────────────────────────────────────────────────
+// Copia del look de la hoja "Solicitudes Generales": letras de columna,
+// número de fila real, encabezado verde, links completos y mismos colores.
+// Si la API manda los colores reales de la hoja (color / color_id), se usan;
+// si no, se calcula el color según el estado, como lo pintan los scripts.
+function clasePlanilla(s) {
+  const e = s.estado_flujo || '';
+  if (s.rechazo) return 'pl-rechazo';
+  if (s.tipo_oc === 'solo al mail' || s.tipo_oc === 'mail y delegaciones') return 'pl-oc';
+  if (e === 'pase a fisico') return 'pl-fisico';
+  if (e === 'Iniciado' || e === 'aprobado') return 'pl-iniciado';
+  if (e === 'Pase a Firma') return 'pl-firma';
+  return '';
+}
+
+function colorHoja(c) {
+  const v = String(c || '').trim().toLowerCase();
+  return /^#[0-9a-f]{6}$/.test(v) && v !== '#ffffff' ? v : '';
+}
+
+function linksCelda(v, etiqueta) {
+  if (!v) return '';
+  const partes = String(v).split(/[\s,\n]+/).filter(Boolean);
+  const urls = partes.filter(p => esURL(p));
+  const texto = partes.filter(p => !esURL(p)).join(' ');
+  const links = urls.map((u, i) =>
+    `<a href="${esc(u)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${etiqueta}${urls.length > 1 ? ' ' + (i + 1) : ''}</a>`
+  ).join('');
+  return links + (texto ? `<div>${esc(texto)}</div>` : '');
+}
+
+// Columnas de la vista planilla. El orden en pantalla se puede cambiar
+// arrastrando el título; los datos van por nombre de campo, así que mover
+// columnas nunca mezcla valores (a diferencia de la hoja de Google).
+const COLS_PLANILLA = [
+  { k: 'id',           t: 'a',                  w: '6%',  td: (s, x) => `<td${x.estiloId}>${esc(s.id)}</td>` },
+  { k: 'fecha',        t: 'FECHA DE SOLICITUD', w: '5%',  td: s => `<td>${esc(s.fecha)}</td>` },
+  { k: 'ri',           t: 'RI',                 w: '4%',  td: s => `<td>${esc(s.ri)}</td>` },
+  { k: 'memo_vale',    t: 'MEMO/VALE',          w: '6%',  td: (s, x) => `<td>${linksCelda(s.memo_vale, x.tipo === 'pib' ? 'Vale' : 'Memo')}</td>` },
+  { k: 'presupuesto',  t: 'PRESUPUESTO',        w: '6%',  td: s => `<td>${linksCelda(s.presupuesto, 'Presup.')}</td>` },
+  { k: 'aprobado',     t: 'APROBACION CARGA',   w: '5%',  td: s => `<td><span class="pl-check ${s.aprobado ? 'si' : ''}"></span></td>` },
+  { k: 'tipo_oc',      t: 'OC',                 w: '5%',  td: s => `<td>${plDrop(s.tipo_oc)}</td>` },
+  { k: 'suministro',   t: 'N° SUMINISTRO',      w: '6%',  td: s => `<td>${esc(s.num_suministro)}</td>` },
+  { k: 'estado',       t: 'ESTADO',             w: '5%',  td: s => `<td>${plDrop(s.estado_flujo)}</td>` },
+  { k: 'rechazo',      t: 'Rechazos',           w: '5%',  td: s => `<td>${plDrop(s.rechazo)}</td>` },
+  { k: 'oc',           t: 'Orden de Compra',    w: '8%',  td: s => `<td>${esc(s.oc)}</td>` },
+  { k: 'oficina',      t: 'oficina/seccion',    w: '15%', td: s => `<td>${esc(s.oficina)}</td>` },
+  { k: 'detalle',      t: 'DETALLE DE PEDIDO',  w: '16%', td: s => `<td>${esc(s.detalle)}</td>` },
+  { k: 'observaciones',t: 'observaciones',      w: '6%',  td: s => `<td>${esc(s.observaciones)}</td>` },
+];
+const LETRAS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+function plDrop(v) { return `<div class="pl-drop"><span>${esc(v)}</span></div>`; }
+
+// Orden guardado en este navegador, por pestaña (BHI / PIB)
+export function ordenColumnas(tipo, guardado) {
+  const claves = COLS_PLANILLA.map(c => c.k);
+  let orden = [];
+  try { orden = JSON.parse(guardado ?? localStorage.getItem(`planilla-cols-${tipo}`) ?? '[]'); } catch (e) { orden = []; }
+  orden = (Array.isArray(orden) ? orden : []).filter(k => claves.includes(k));
+  claves.forEach(k => { if (!orden.includes(k)) orden.push(k); }); // columnas nuevas van al final
+  return orden;
+}
+export function moverColumna(orden, desde, hasta) {
+  const o = orden.slice();
+  const i = o.indexOf(desde), j = o.indexOf(hasta);
+  if (i < 0 || j < 0 || i === j) return o;
+  o.splice(i, 1);
+  o.splice(j, 0, desde);
+  return o;
+}
+function guardarOrden(tipo, orden) {
+  try { localStorage.setItem(`planilla-cols-${tipo}`, JSON.stringify(orden)); } catch (e) {}
+}
+
+function renderPlanilla(lista, tipo) {
+  const filas = lista.slice().sort((a, b) => Number(a.fila) - Number(b.fila));
+  const porClave = Object.fromEntries(COLS_PLANILLA.map(c => [c.k, c]));
+  const cols = ordenColumnas(tipo).map(k => porClave[k]);
+  const colgroup = `<colgroup><col style="width:42px">${cols.map(c => `<col style="width:${c.w}">`).join('')}</colgroup>`;
+  const letras = `<tr class="pl-letras"><th class="pl-num"></th>${cols.map((c, i) => `<th>${LETRAS[i]}</th>`).join('')}</tr>`;
+  const cab    = `<tr class="pl-cab"><th class="pl-num">1</th>${cols.map(c =>
+    `<th draggable="true" data-col="${c.k}" title="Arrastrá para mover la columna">${c.t}</th>`).join('')}</tr>`;
+
+  const cuerpo = filas.map(s => {
+    const cFila = colorHoja(s.color);
+    const cId   = colorHoja(s.color_id) || cFila;
+    const clase = cFila ? '' : clasePlanilla(s);
+    const estiloFila = cFila ? ` style="background:${cFila}"` : '';
+    const x = { tipo, estiloId: cId && cId !== cFila ? ` style="background:${cId}"` : '' };
+    return `
+    <tr class="fila-planilla ${clase}" data-fila="${esc(s.fila)}"${estiloFila}>
+      <td class="pl-num">${esc(s.fila)}</td>${cols.map(c => c.td(s, x)).join('')}
+    </tr>`;
+  }).join('');
+  return `
+    <div class="planilla-nota">${filas.length} filas ${tipo.toUpperCase()} · el número de la izquierda es la fila de la hoja · arrastrá un título para mover la columna ·
+      <a href="#" data-reset-cols="${tipo}">orden original</a></div>
+    <div class="planilla-wrap">
+      <table class="planilla">
+        ${colgroup}
+        <thead>${letras}${cab}</thead>
+        <tbody>${cuerpo}</tbody>
+      </table>
+    </div>`;
+}
+
+// Arrastrar títulos para reordenar columnas
+function activarArrastre(cont, tipo) {
+  let arrastrada = null;
+  cont.querySelectorAll('.pl-cab th[data-col]').forEach(th => {
+    th.addEventListener('dragstart', e => { arrastrada = th.dataset.col; e.dataTransfer.effectAllowed = 'move'; th.classList.add('pl-arrastrando'); });
+    th.addEventListener('dragend',   () => { th.classList.remove('pl-arrastrando'); cont.querySelectorAll('.pl-destino').forEach(x => x.classList.remove('pl-destino')); });
+    th.addEventListener('dragover',  e => { e.preventDefault(); th.classList.add('pl-destino'); });
+    th.addEventListener('dragleave', () => th.classList.remove('pl-destino'));
+    th.addEventListener('drop', e => {
+      e.preventDefault();
+      if (!arrastrada || arrastrada === th.dataset.col) return;
+      guardarOrden(tipo, moverColumna(ordenColumnas(tipo), arrastrada, th.dataset.col));
+      renderCards(tipo);
+    });
+  });
+  cont.querySelector(`[data-reset-cols="${tipo}"]`)?.addEventListener('click', e => {
+    e.preventDefault();
+    try { localStorage.removeItem(`planilla-cols-${tipo}`); } catch (err) {}
+    renderCards(tipo);
+  });
 }
 
 // ── MODAL ─────────────────────────────────────────────────────────────────────
