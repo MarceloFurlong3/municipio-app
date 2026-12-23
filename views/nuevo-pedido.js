@@ -49,7 +49,7 @@ export function validarPedido(d) {
       err[campo] = `Si es X412, especificá también los RI de los vehículos ${en}.`;
     }
   };
-  if (!String(d.ot_numero || '').trim()) err.ot_numero = 'Poné el número de orden de trabajo.';
+  if (!d.ot) err.ot = 'Adjuntá la foto o el PDF de la orden de trabajo.';
   reglaRI('ot_ris', listaRI(d.ot_ris), 'de la orden de trabajo', 'en la orden de trabajo');
   if (!d.vale) err.vale = 'Adjuntá la foto del vale.';
   reglaRI('vale_ris', listaRI(d.vale_ris), 'del vale', 'en el vale');
@@ -106,10 +106,10 @@ export function montarNuevoPedido(cont) {
       <div class="np-card">
         <span class="np-label">Orden de trabajo</span>
         <div class="np-ayuda">Puede tener X412, pero se deben especificar los RI.</div>
-        <div class="np-fila">
-          <div><input type="text" id="np-ot_numero" placeholder="N° de OT"><div class="np-err" data-err="ot_numero"></div></div>
-          <div><input type="text" id="np-ot_ris" placeholder="RI (si son varios, separalos con coma)"><div class="np-err" data-err="ot_ris"></div></div>
-        </div>
+        <input type="file" id="np-ot" accept="image/*,application/pdf">
+        <div class="np-err" data-err="ot"></div>
+        <input type="text" id="np-ot_ris" placeholder="RI de la OT (si son varios, separalos con coma)" style="margin-top:8px">
+        <div class="np-err" data-err="ot_ris"></div>
       </div>
       <div class="np-card">
         <span class="np-label">Vale</span>
@@ -131,7 +131,7 @@ export function montarNuevoPedido(cont) {
     sector: $('sector').value.trim().toUpperCase(),
     solicitante: $('solicitante').value.trim(),
     ri: normalizarRI($('ri').value),
-    ot_numero: $('ot_numero').value.trim(),
+    ot: $('ot').files[0] || null,
     ot_ris: $('ot_ris').value,
     vale: $('vale').files[0] || null,
     vale_ris: $('vale_ris').value,
@@ -159,7 +159,7 @@ export function montarNuevoPedido(cont) {
     const fila = {
       tipo: TIPO,
       correo: d.correo, sector: d.sector, solicitante: d.solicitante, ri: d.ri,
-      ot_numero: d.ot_numero, ot_ris: listaRI(d.ot_ris),
+      ot_ris: listaRI(d.ot_ris),
       vale_ris: listaRI(d.vale_ris),
       detalle: d.detalle,
     };
@@ -167,6 +167,7 @@ export function montarNuevoPedido(cont) {
     btn.disabled = true;
 
     if (prueba) {
+      fila.ot_url = `(se subiría ${d.ot.name})`;
       fila.vale_url = `(se subiría ${d.vale.name})`;
       fila.presupuesto_urls = d.presupuestos.map(f => `(se subiría ${f.name})`);
       $('resultado').innerHTML = `<div class="np-resultado">${esc(JSON.stringify(fila, null, 2))}</div>`;
@@ -178,6 +179,7 @@ export function montarNuevoPedido(cont) {
     try {
       btn.textContent = 'Subiendo fotos...';
       const carpeta = `${TIPO}-${new Date().getFullYear()}`;
+      fila.ot_url = (await subirFoto(d.ot, carpeta, 'ot-' + d.ri)).url;
       fila.vale_url = (await subirFoto(d.vale, carpeta, 'vale-' + d.ri)).url;
       fila.presupuesto_urls = [];
       for (const [i, f] of d.presupuestos.entries()) {
