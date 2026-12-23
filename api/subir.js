@@ -9,7 +9,8 @@
 // Antes de publicar hace falta crear el bucket BUCKET en Supabase (público para lectura).
 
 const BUCKET   = 'pedidos-fotos';
-const MAX_KB   = 600;   // tope por archivo; las fotos achicadas pesan ~200 KB
+const MAX_KB     = 600;    // tope para fotos; las fotos achicadas pesan menos de 200 KB
+const MAX_KB_PDF = 2048;   // los PDF no se achican (OK de Marcelo 23/12: 2 MB)
 const TIPOS_OK = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 
 export default async function handler(req, res) {
@@ -22,13 +23,19 @@ export default async function handler(req, res) {
   const tipo = String(req.headers['content-type'] || '').split(';')[0].trim();
   if (!TIPOS_OK.includes(tipo)) return res.status(400).json({ error: 'Tipo de archivo no permitido: ' + tipo });
 
+  const esPdf = tipo === 'application/pdf';
+  const tope  = esPdf ? MAX_KB_PDF : MAX_KB;
+  const aviso = esPdf
+    ? 'El PDF pesa más de 2 MB. Escanealo con menos calidad o mandá una foto.'
+    : `La foto pesa más de ${MAX_KB} KB. Sacala de nuevo o achicala.`;
+
   // Leer el cuerpo binario
   const partes = [];
   let total = 0;
   for await (const chunk of req) {
     total += chunk.length;
-    if (total > MAX_KB * 1024) {
-      return res.status(413).json({ error: `El archivo pesa más de ${MAX_KB} KB. Sacá la foto de nuevo o achicala.` });
+    if (total > tope * 1024) {
+      return res.status(413).json({ error: aviso });
     }
     partes.push(chunk);
   }

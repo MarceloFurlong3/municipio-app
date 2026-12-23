@@ -68,9 +68,10 @@ drop trigger if exists trg_pedidos_numero on pedidos;
 create trigger trg_pedidos_numero before insert on pedidos
   for each row execute function pedidos_asignar_numero();
 
--- Bucket para las fotos (público para lectura, máximo 600 KB por archivo)
+-- Bucket para las fotos (público para lectura). El bucket permite hasta 2 MB por los PDF;
+-- las fotos las frena /api/subir en 600 KB.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('pedidos-fotos', 'pedidos-fotos', true, 614400,
+values ('pedidos-fotos', 'pedidos-fotos', true, 2097152,
         array['image/jpeg', 'image/png', 'image/webp', 'application/pdf'])
 on conflict (id) do nothing;
 
