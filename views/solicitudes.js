@@ -312,6 +312,7 @@ function renderCards(tipo) {
 
   const orden = (document.getElementById(`orden-${tipo}`)?.value) || (tipo === 'bhi' ? 'sector' : 'estado');
   try { localStorage.setItem(`orden-${tipo}`, orden); } catch(e) {}
+  document.getElementById(`panel-${tipo}`)?.classList.toggle('modo-planilla', orden === 'planilla');
   if (orden === 'planilla') {
     cont.innerHTML = renderPlanilla(lista, tipo);
     cont.querySelectorAll('.fila-planilla').forEach(tr => {
@@ -328,8 +329,10 @@ function renderCards(tipo) {
 }
 
 // ── VISTA PLANILLA ────────────────────────────────────────────────────────────
-// Misma lectura que la hoja "Solicitudes Generales": una fila por solicitud,
-// en el orden de la hoja y con los colores que ponen los scripts.
+// Copia del look de la hoja "Solicitudes Generales": letras de columna,
+// número de fila real, encabezado verde, links completos y mismos colores.
+// Si la API manda los colores reales de la hoja (color / color_id), se usan;
+// si no, se calcula el color según el estado, como lo pintan los scripts.
 function clasePlanilla(s) {
   const e = s.estado_flujo || '';
   if (s.rechazo) return 'pl-rechazo';
@@ -340,6 +343,11 @@ function clasePlanilla(s) {
   return '';
 }
 
+function colorHoja(c) {
+  const v = String(c || '').trim().toLowerCase();
+  return /^#[0-9a-f]{6}$/.test(v) && v !== '#ffffff' ? v : '';
+}
+
 function linksCelda(v, etiqueta) {
   if (!v) return '';
   const partes = String(v).split(/[\s,\n]+/).filter(Boolean);
@@ -347,36 +355,65 @@ function linksCelda(v, etiqueta) {
   const texto = partes.filter(p => !esURL(p)).join(' ');
   const links = urls.map((u, i) =>
     `<a href="${esc(u)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${etiqueta}${urls.length > 1 ? ' ' + (i + 1) : ''}</a>`
-  ).join(' ');
-  return [links, esc(texto)].filter(Boolean).join(' ');
+  ).join('');
+  return links + (texto ? `<div>${esc(texto)}</div>` : '');
 }
 
 function renderPlanilla(lista, tipo) {
   const filas = lista.slice().sort((a, b) => Number(a.fila) - Number(b.fila));
-  const etiquetaMemo = tipo === 'pib' ? 'Vale' : 'Memo';
-  const cab = ['ID', 'Fecha', 'RI', 'Memo/Vale', 'Presupuesto', 'Aprob.', 'N° Suministro',
-               'Estado', 'Rechazo', 'Orden de Compra', 'Oficina/Sección', 'Detalle', 'Observaciones'];
-  const cuerpo = filas.map(s => `
-    <tr class="fila-planilla ${clasePlanilla(s)}" data-fila="${esc(s.fila)}">
-      <td class="pl-id">${esc(s.id)}</td>
+  // Columnas A..N de la hoja, con su título y ancho aproximado
+  const cols = [
+    ['A', 'a',                   '6%'],
+    ['B', 'FECHA DE SOLICITUD',  '5%'],
+    ['C', 'RI',                  '4%'],
+    ['D', 'MEMO/VALE',           '6%'],
+    ['E', 'PRESUPUESTO',         '6%'],
+    ['F', 'APROBACION CARGA',    '5%'],
+    ['G', 'OC',                  '5%'],
+    ['H', 'N° SUMINISTRO',       '6%'],
+    ['I', 'ESTADO',              '5%'],
+    ['J', 'Rechazos',            '5%'],
+    ['K', 'Orden de Compra',     '8%'],
+    ['L', 'oficina/seccion',     '15%'],
+    ['M', 'DETALLE DE PEDIDO',   '16%'],
+    ['N', 'observaciones',       '6%'],
+  ];
+  const colgroup = `<colgroup><col style="width:42px">${cols.map(c => `<col style="width:${c[2]}">`).join('')}</colgroup>`;
+  const letras = `<tr class="pl-letras"><th class="pl-num"></th>${cols.map(c => `<th>${c[0]}</th>`).join('')}</tr>`;
+  const cab    = `<tr class="pl-cab"><th class="pl-num">1</th>${cols.map(c => `<th>${c[1]}</th>`).join('')}</tr>`;
+  const drop = v => `<div class="pl-drop"><span>${esc(v)}</span></div>`;
+
+  const cuerpo = filas.map(s => {
+    const cFila = colorHoja(s.color);
+    const cId   = colorHoja(s.color_id) || cFila;
+    const clase = cFila ? '' : clasePlanilla(s);
+    const estiloFila = cFila ? ` style="background:${cFila}"` : '';
+    const estiloId   = cId && cId !== cFila ? ` style="background:${cId}"` : '';
+    return `
+    <tr class="fila-planilla ${clase}" data-fila="${esc(s.fila)}"${estiloFila}>
+      <td class="pl-num">${esc(s.fila)}</td>
+      <td${estiloId}>${esc(s.id)}</td>
       <td>${esc(s.fecha)}</td>
       <td>${esc(s.ri)}</td>
-      <td>${linksCelda(s.memo_vale, etiquetaMemo)}</td>
+      <td>${linksCelda(s.memo_vale, tipo === 'pib' ? 'Vale' : 'Memo')}</td>
       <td>${linksCelda(s.presupuesto, 'Presup.')}</td>
-      <td style="text-align:center">${s.aprobado ? '☑' : '☐'}</td>
+      <td><span class="pl-check ${s.aprobado ? 'si' : ''}"></span></td>
+      <td>${drop(s.tipo_oc)}</td>
       <td>${esc(s.num_suministro)}</td>
-      <td>${esc(s.estado_flujo)}</td>
-      <td>${esc(s.rechazo)}</td>
+      <td>${drop(s.estado_flujo)}</td>
+      <td>${drop(s.rechazo)}</td>
       <td>${esc(s.oc)}</td>
-      <td title="${esc(s.oficina)}">${esc(s.oficina)}</td>
-      <td class="pl-largo">${esc(s.detalle)}</td>
-      <td class="pl-largo">${esc(s.observaciones)}</td>
-    </tr>`).join('');
+      <td>${esc(s.oficina)}</td>
+      <td>${esc(s.detalle)}</td>
+      <td>${esc(s.observaciones)}</td>
+    </tr>`;
+  }).join('');
   return `
-    <div class="planilla-nota">${filas.length} filas · mismo orden y colores que la hoja Solicitudes Generales · tocá una fila para abrirla</div>
+    <div class="planilla-nota">${filas.length} filas ${tipo.toUpperCase()} · el número de la izquierda es la fila de la hoja · tocá una fila para abrirla</div>
     <div class="planilla-wrap">
       <table class="planilla">
-        <thead><tr>${cab.map(c => `<th>${c}</th>`).join('')}</tr></thead>
+        ${colgroup}
+        <thead>${letras}${cab}</thead>
         <tbody>${cuerpo}</tbody>
       </table>
     </div>`;
