@@ -25,7 +25,7 @@ export default async function handler(req, res) {
     Authorization: 'Bearer ' + config.key,
     'Content-Type': 'application/json',
   };
-  if (req.method === 'POST') headers['Prefer'] = 'return=representation';
+  if (req.method === 'POST' || req.method === 'PATCH') headers['Prefer'] = 'return=representation';
 
   const upstream_res = await fetch(upstream, {
     method: req.method,
@@ -33,6 +33,10 @@ export default async function handler(req, res) {
     body: req.method !== 'GET' ? JSON.stringify(req.body) : undefined,
   });
 
-  const data = await upstream_res.json();
+  // Algunas respuestas vienen vacías (por ejemplo un DELETE): no romper al leerlas
+  const texto = await upstream_res.text();
+  if (!texto) return res.status(upstream_res.status).end();
+  let data;
+  try { data = JSON.parse(texto); } catch (e) { data = { error: texto }; }
   res.status(upstream_res.status).json(data);
 }
