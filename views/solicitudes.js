@@ -76,8 +76,10 @@ function htmlAviso() {
 }
 
 // Las acciones de Cristian van a la planilla o a Supabase según de dónde salió el pedido
-function enviar(body) {
-  if (solicitudActual && solicitudActual.origen === 'supa') return accionPedido(solicitudActual.supaId, body);
+function enviar(body) { return enviarDe(solicitudActual, body); }
+// Usa el pedido que se tocó, aunque el cuadro ya se haya cerrado mientras se guardaba
+function enviarDe(sol, body) {
+  if (sol && sol.origen === 'supa') return accionPedido(sol.supaId, body);
   return apiPost(body);
 }
 
@@ -380,13 +382,12 @@ function linksCelda(v, etiqueta) {
 // arrastrando el título; los datos van por nombre de campo, así que mover
 // columnas nunca mezcla valores (a diferencia de la hoja de Google).
 const COLS_PLANILLA = [
-  { k: 'id',           t: 'a',                  w: '6%',  td: (s, x) => `<td${x.estiloId}>${esc(s.id)}</td>` },
+  { k: 'id',           t: 'N° PEDIDO',                  w: '6%',  td: (s, x) => `<td${x.estiloId}>${esc(s.id)}</td>` },
   { k: 'fecha',        t: 'FECHA DE SOLICITUD', w: '5%',  td: s => `<td>${esc(s.fecha)}</td>` },
   { k: 'ri',           t: 'RI',                 w: '4%',  td: s => `<td>${esc(s.ri)}</td>` },
   { k: 'memo_vale',    t: 'MEMO/VALE',          w: '6%',  td: (s, x) => `<td>${s.ot ? linksCelda(s.ot, 'OT') + ' ' : ''}${linksCelda(s.memo_vale, x.tipo === 'pib' ? 'Vale' : 'Memo')}</td>` },
   { k: 'presupuesto',  t: 'PRESUPUESTO',        w: '6%',  td: s => `<td>${linksCelda(s.presupuesto, 'Presup.')}</td>` },
   { k: 'oficina',      t: 'oficina/seccion',    w: '15%', td: s => `<td>${esc(s.oficina)}</td>` },
-  { k: 'tipo_oc',      t: 'OC',                 w: '5%',  td: s => `<td>${plDrop(s.tipo_oc)}</td>` },
   { k: 'suministro',   t: 'N° SUMINISTRO',      w: '6%',  td: s => `<td>${esc(s.num_suministro)}</td>` },
   { k: 'estado',       t: 'ESTADO',             w: '5%',  td: s => `<td>${plDrop(s.estado_flujo)}</td>` },
   { k: 'rechazo',      t: 'Rechazos',           w: '5%',  td: s => `<td>${plDrop(s.rechazo)}</td>` },
@@ -666,13 +667,14 @@ function setBtnLoading(loading) {
 
 window._aprobar = async function() {
   if (!solicitudActual) return;
-  const tipo = solicitudActual.tipo;
+  const sol = solicitudActual;
+  const tipo = sol.tipo;
   setBtnLoading(true);
   try {
-    const r = await enviar({ action: 'aprobar', fila: solicitudActual.fila, valor: true });
+    const r = await enviarDe(sol, { action: 'aprobar', fila: sol.fila, valor: true });
     if (r.error) throw new Error(r.error);
     toast('✅ Aprobado', 'ok');
-    solicitudActual.aprobado = true;
+    sol.aprobado = true;
     actualizarLocal(solicitudActual);
     cerrarModal();
     renderCards(tipo);
@@ -681,10 +683,11 @@ window._aprobar = async function() {
 
 window._cambiarEstado = async function(estado) {
   if (!solicitudActual) return;
-  const tipo = solicitudActual.tipo;
+  const sol = solicitudActual;
+  const tipo = sol.tipo;
 
   // Si no tiene suministro → pedirlo antes de Iniciar
-  if (estado === 'Iniciado' && (!solicitudActual.num_suministro || solicitudActual.num_suministro === 'Pendiente')) {
+  if (estado === 'Iniciado' && (!sol.num_suministro || sol.num_suministro === 'Pendiente')) {
     const inp = document.getElementById('modal-suministro');
     const num = inp ? inp.value.trim() : '';
     if (!num) {
@@ -692,29 +695,29 @@ window._cambiarEstado = async function(estado) {
       if (inp) inp.focus();
       return;
     }
-    solicitudActual.num_suministro = num;
+    sol.num_suministro = num;
     setBtnLoading(true);
-    const rs = await enviar({ action: 'setSuministro', fila: solicitudActual.fila, valor: num });
+    const rs = await enviarDe(sol, { action: 'setSuministro', fila: sol.fila, valor: num });
     if (rs.error) { setBtnLoading(false); toast('❌ Error al guardar suministro', 'err'); return; }
   }
 
   // Si no tiene OC → pedirla antes de Pase a Físico
-  if (estado === 'pase a fisico' && (!solicitudActual.oc || solicitudActual.oc === 'Pendiente')) {
+  if (estado === 'pase a fisico' && (!sol.oc || sol.oc === 'Pendiente')) {
     const oc = prompt('N° de Orden de Compra:');
     if (!oc || !oc.trim()) { toast('⚠️ Ingresá la Orden de Compra primero', 'err'); return; }
-    solicitudActual.oc = oc.trim();
+    sol.oc = oc.trim();
     setBtnLoading(true);
-    const ro = await enviar({ action: 'setOrdenCompra', fila: solicitudActual.fila, valor: oc.trim() });
+    const ro = await enviarDe(sol, { action: 'setOrdenCompra', fila: sol.fila, valor: oc.trim() });
     if (ro.error) { setBtnLoading(false); toast('❌ Error al guardar OC', 'err'); return; }
   } else {
     setBtnLoading(true);
   }
 
   try {
-    const r = await enviar({ action: 'cambiarEstado', fila: solicitudActual.fila, estado });
+    const r = await enviarDe(sol, { action: 'cambiarEstado', fila: sol.fila, estado });
     if (r.error) throw new Error(r.error);
     toast('✅ ' + getEstadoLabel(estado), 'ok');
-    solicitudActual.estado_flujo = estado;
+    sol.estado_flujo = estado;
     actualizarLocal(solicitudActual);
     cerrarModal();
     renderCards(tipo);
@@ -723,14 +726,15 @@ window._cambiarEstado = async function(estado) {
 
 window._rechazar = async function(motivo) {
   if (!solicitudActual) return;
+  const sol = solicitudActual;
   if (!confirm(`¿Rechazar por "${motivo}"?`)) return;
-  const tipo = solicitudActual.tipo;
+  const tipo = sol.tipo;
   setBtnLoading(true);
   try {
-    const r = await enviar({ action: 'rechazar', fila: solicitudActual.fila, motivo });
+    const r = await enviarDe(sol, { action: 'rechazar', fila: sol.fila, motivo });
     if (r.error) throw new Error(r.error);
     toast('Rechazado: ' + motivo, 'err');
-    solicitudActual.rechazo = motivo;
+    sol.rechazo = motivo;
     actualizarLocal(solicitudActual);
     cerrarModal();
     renderCards(tipo);
@@ -741,15 +745,16 @@ window._rechazarMotivo = async function() {
   const motivo = prompt('Escribí el motivo del rechazo:');
   if (!motivo || !motivo.trim()) return;
   if (!solicitudActual) return;
-  const tipo = solicitudActual.tipo;
+  const sol = solicitudActual;
+  const tipo = sol.tipo;
   setBtnLoading(true);
   try {
     // Bug fix: guardar el texto real en observaciones (Col N) + rechazar con 'Motivo Escrito'
-    const r = await enviar({ action: 'rechazar', fila: solicitudActual.fila, motivo: 'Motivo Escrito', detalle: motivo.trim() });
+    const r = await enviarDe(sol, { action: 'rechazar', fila: sol.fila, motivo: 'Motivo Escrito', detalle: motivo.trim() });
     if (r.error) throw new Error(r.error);
     toast('Rechazado', 'err');
-    solicitudActual.rechazo = 'Motivo Escrito';
-    solicitudActual.observaciones = motivo.trim();
+    sol.rechazo = 'Motivo Escrito';
+    sol.observaciones = motivo.trim();
     actualizarLocal(solicitudActual);
     cerrarModal();
     renderCards(tipo);
@@ -758,14 +763,15 @@ window._rechazarMotivo = async function() {
 
 window._limpiarRechazo = async function() {
   if (!solicitudActual) return;
+  const sol = solicitudActual;
   if (!confirm('¿Limpiar el rechazo y reactivar la solicitud?')) return;
-  const tipo = solicitudActual.tipo;
+  const tipo = sol.tipo;
   setBtnLoading(true);
   try {
-    const r = await enviar({ action: 'limpiarRechazo', fila: solicitudActual.fila });
+    const r = await enviarDe(sol, { action: 'limpiarRechazo', fila: sol.fila });
     if (r.error) throw new Error(r.error);
     toast('✅ Rechazo limpiado', 'ok');
-    solicitudActual.rechazo = '';
+    sol.rechazo = '';
     actualizarLocal(solicitudActual);
     cerrarModal();
     renderCards(tipo);
@@ -774,12 +780,13 @@ window._limpiarRechazo = async function() {
 
 window._guardarSuministroModal = async function(input) {
   if (!solicitudActual) return;
+  const sol = solicitudActual;
   const valor = input.value.trim();
   input.disabled = true;
   try {
-    const r = await enviar({ action: 'setSuministro', fila: solicitudActual.fila, valor });
+    const r = await enviarDe(sol, { action: 'setSuministro', fila: sol.fila, valor });
     if (r.error) throw new Error(r.error);
-    solicitudActual.num_suministro = valor;
+    sol.num_suministro = valor;
     actualizarLocal(solicitudActual);
     input.classList.add('guardado');
     setTimeout(() => input.classList.remove('guardado'), 2000);
@@ -790,12 +797,13 @@ window._guardarSuministroModal = async function(input) {
 
 window._guardarOCModal = async function(input) {
   if (!solicitudActual) return;
+  const sol = solicitudActual;
   const valor = input.value.trim();
   input.disabled = true;
   try {
-    const r = await enviar({ action: 'setOrdenCompra', fila: solicitudActual.fila, valor });
+    const r = await enviarDe(sol, { action: 'setOrdenCompra', fila: sol.fila, valor });
     if (r.error) throw new Error(r.error);
-    solicitudActual.oc = valor;
+    sol.oc = valor;
     actualizarLocal(solicitudActual);
     input.classList.add('guardado');
     setTimeout(() => input.classList.remove('guardado'), 2000);
@@ -807,16 +815,17 @@ window._guardarOCModal = async function(input) {
 // ── ELIMINAR (soft delete → basurero) ────────────────────────────────────────
 window._eliminar = async function() {
   if (!solicitudActual) return;
-  if (!confirm(`¿Eliminar "${solicitudActual.id}"?\nVa al basurero — podés recuperarlo después.`)) return;
-  const tipo = solicitudActual.tipo;
+  const sol = solicitudActual;
+  if (!confirm(`¿Eliminar "${sol.id}"?\nVa al basurero — podés recuperarlo después.`)) return;
+  const tipo = sol.tipo;
   setBtnLoading(true);
   try {
-    const r = await enviar({ action: 'eliminarSolicitud', fila: solicitudActual.fila });
+    const r = await enviarDe(sol, { action: 'eliminarSolicitud', fila: sol.fila });
     if (r.error) throw new Error(r.error);
     toast('🗑 Movido al basurero', 'ok');
     // Quitar de la lista local
-    if (tipo === 'bhi') dataBHI = dataBHI.filter(s => s.fila !== solicitudActual.fila);
-    else dataPIB = dataPIB.filter(s => s.fila !== solicitudActual.fila);
+    if (tipo === 'bhi') dataBHI = dataBHI.filter(s => s.fila !== sol.fila);
+    else dataPIB = dataPIB.filter(s => s.fila !== sol.fila);
     cerrarModal();
     renderCards(tipo);
   } catch(e) { setBtnLoading(false); toast('❌ ' + e.message, 'err'); }
