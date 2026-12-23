@@ -12,6 +12,8 @@ let solicitudActual = null;
 // ── INIT ──────────────────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
   if (window.lucide) lucide.createIcons();
+  // Link directo a un formulario (?form=...): no se cargan las solicitudes
+  if (new URLSearchParams(location.search).get('form')) return;
 
   document.getElementById('tab-bhi').addEventListener('click', () => switchTab('bhi'));
   document.getElementById('tab-pib').addEventListener('click', () => switchTab('pib'));

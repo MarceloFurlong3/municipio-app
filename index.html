@@ -242,6 +242,8 @@
     .planilla tr.pl-fisico   { background: rgb(255,215,145); }
     .planilla tr.pl-oc       { background: #c1f9b8; }
     .planilla tr.pl-rechazo  { background: rgb(255,63,63); }
+    body.solo-form #btn-refresh, body.solo-form #btn-basurero, body.solo-form .bottom-nav { display: none !important; }
+    body.solo-form .nav-logo { cursor: default; }
     .aviso-carga { background:#fef3c7; color:#92400e; font-size:12px; font-weight:600; padding:8px 12px; border-radius:10px; margin:0 0 10px; }
     .planilla td.pl-nuevo { color:#16a34a; font-weight:700; font-size:9px; text-transform:uppercase; }
     .planilla-nota { font-size: 11px; color: #64748b; margin: 0 0 6px; }
@@ -300,8 +302,8 @@
     <div class="area-card sol" onclick="entrarArea('nuevo')">
       <div class="area-ico sol">➕</div>
       <div class="area-info">
-        <div class="area-nombre">Nuevo pedido</div>
-        <div class="area-desc">Formulario 2027 · PIB</div>
+        <div class="area-nombre">Solicitudes internas</div>
+        <div class="area-desc">Sectores del taller · PIB</div>
       </div>
       <span class="area-arrow">›</span>
     </div>
@@ -309,8 +311,8 @@
     <div class="area-card sol" onclick="entrarArea('servicio')">
       <div class="area-ico sol">🔧</div>
       <div class="area-info">
-        <div class="area-nombre">Pedido de servicio</div>
-        <div class="area-desc">Formulario 2027 · BHI</div>
+        <div class="area-nombre">Solicitudes generales</div>
+        <div class="area-desc">Oficinas · mantenimiento de vehículos · BHI</div>
       </div>
       <span class="area-arrow">›</span>
     </div>
@@ -497,6 +499,9 @@
   let lubricentroCargado = false;
 
   const ROL = new URLSearchParams(location.search).get('rol') || sessionStorage.getItem('rol');
+  // Link directo a un formulario: ?form=internas (PIB) o ?form=generales (BHI).
+  // Abre solo el formulario, sin inicio ni botones para volver a la app.
+  const FORM_DIRECTO = { internas: 'nuevo', generales: 'servicio' }[new URLSearchParams(location.search).get('form')] || '';
   if (ROL) sessionStorage.setItem('rol', ROL);
 
   function ocultarNavs() {
@@ -582,14 +587,14 @@
       activarPanel('panel-bhi');
       activarBtnSol('nav-sol-solicitudes');
     } else if (area === 'nuevo') {
-      document.getElementById('nav-titulo').textContent = 'Nuevo pedido';
-      document.getElementById('nav-subtitulo').textContent = 'Formulario 2027 · PIB';
+      document.getElementById('nav-titulo').textContent = 'Solicitudes internas';
+      document.getElementById('nav-subtitulo').textContent = 'Sectores del taller · PIB';
       document.getElementById('btn-basurero').style.display = 'none';
       activarPanel('panel-nuevo');
       if (!nuevoCargado) { nuevoCargado = true; montarNuevoPedido(document.getElementById('panel-nuevo')); }
     } else if (area === 'servicio') {
-      document.getElementById('nav-titulo').textContent = 'Pedido de servicio';
-      document.getElementById('nav-subtitulo').textContent = 'Formulario 2027 · BHI';
+      document.getElementById('nav-titulo').textContent = 'Solicitudes generales';
+      document.getElementById('nav-subtitulo').textContent = 'Oficinas · mantenimiento de vehículos · BHI';
       document.getElementById('btn-basurero').style.display = 'none';
       activarPanel('panel-servicio');
       if (!servicioCargado) { servicioCargado = true; montarNuevoServicio(document.getElementById('panel-servicio')); }
@@ -611,8 +616,8 @@
   };
 
   window.volverInicio = function() {
-    // Rol depósito: el logo MU no hace nada (ya están en su área)
-    if (ROL === 'deposito') return;
+    // Rol depósito y link directo a un formulario: el logo MU no hace nada
+    if (ROL === 'deposito' || FORM_DIRECTO) return;
     sessionStorage.removeItem('area');
     document.getElementById('pantalla-inicio').style.display = 'flex';
     document.getElementById('pantalla-app').classList.remove('visible');
@@ -671,7 +676,11 @@
     });
 
     // ── Arranque según rol ──
-    if (ROL === 'deposito') {
+    if (FORM_DIRECTO) {
+      document.body.classList.add('solo-form');
+      entrarArea(FORM_DIRECTO);
+      sessionStorage.removeItem('area');
+    } else if (ROL === 'deposito') {
       // Ocultar card Solicitudes en pantalla de inicio
       document.querySelector('.area-card.sol').style.display = 'none';
       // Entrar directo sin pasar por la pantalla de inicio
