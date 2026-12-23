@@ -251,6 +251,11 @@
     .planilla .pl-cab th[draggable] { cursor: grab; }
     .planilla .pl-cab th.pl-arrastrando { opacity: .4; }
     .planilla .pl-cab th.pl-destino { box-shadow: inset 3px 0 0 #1a73e8; }
+    .planilla .pl-cab th { cursor: pointer; }
+    .planilla .pl-cab th.pl-elegida { background: #8fd1b3; box-shadow: inset 0 0 0 2px #1a73e8; }
+    .planilla .pl-mover { display: flex; justify-content: center; gap: 4px; margin-top: 3px; }
+    .planilla .pl-mover button { border: 1px solid #1a73e8; background: #fff; color: #1a73e8; border-radius: 4px; font-size: 13px; line-height: 1; padding: 3px 7px; cursor: pointer; }
+    .planilla .pl-mover button:disabled { opacity: .3; cursor: default; }
   </style>
   <style>
     @media print {

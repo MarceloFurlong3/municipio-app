@@ -385,13 +385,13 @@ const COLS_PLANILLA = [
   { k: 'ri',           t: 'RI',                 w: '4%',  td: s => `<td>${esc(s.ri)}</td>` },
   { k: 'memo_vale',    t: 'MEMO/VALE',          w: '6%',  td: (s, x) => `<td>${s.ot ? linksCelda(s.ot, 'OT') + ' ' : ''}${linksCelda(s.memo_vale, x.tipo === 'pib' ? 'Vale' : 'Memo')}</td>` },
   { k: 'presupuesto',  t: 'PRESUPUESTO',        w: '6%',  td: s => `<td>${linksCelda(s.presupuesto, 'Presup.')}</td>` },
-  { k: 'aprobado',     t: 'APROBACION CARGA',   w: '5%',  td: s => `<td><span class="pl-check ${s.aprobado ? 'si' : ''}"></span></td>` },
+  { k: 'oficina',      t: 'oficina/seccion',    w: '15%', td: s => `<td>${esc(s.oficina)}</td>` },
   { k: 'tipo_oc',      t: 'OC',                 w: '5%',  td: s => `<td>${plDrop(s.tipo_oc)}</td>` },
   { k: 'suministro',   t: 'N° SUMINISTRO',      w: '6%',  td: s => `<td>${esc(s.num_suministro)}</td>` },
   { k: 'estado',       t: 'ESTADO',             w: '5%',  td: s => `<td>${plDrop(s.estado_flujo)}</td>` },
   { k: 'rechazo',      t: 'Rechazos',           w: '5%',  td: s => `<td>${plDrop(s.rechazo)}</td>` },
   { k: 'oc',           t: 'Orden de Compra',    w: '8%',  td: s => `<td>${esc(s.oc)}</td>` },
-  { k: 'oficina',      t: 'oficina/seccion',    w: '15%', td: s => `<td>${esc(s.oficina)}</td>` },
+  { k: 'aprobado',     t: 'APROBACION CARGA',   w: '5%',  td: s => `<td><span class="pl-check ${s.aprobado ? 'si' : ''}"></span></td>` },
   { k: 'detalle',      t: 'DETALLE DE PEDIDO',  w: '16%', td: s => `<td>${esc(s.detalle)}</td>` },
   { k: 'observaciones',t: 'observaciones',      w: '6%',  td: s => `<td>${esc(s.observaciones)}</td>` },
 ];
@@ -402,7 +402,7 @@ function plDrop(v) { return `<div class="pl-drop"><span>${esc(v)}</span></div>`;
 export function ordenColumnas(tipo, guardado) {
   const claves = COLS_PLANILLA.map(c => c.k);
   let orden = [];
-  try { orden = JSON.parse(guardado ?? localStorage.getItem(`planilla-cols-${tipo}`) ?? '[]'); } catch (e) { orden = []; }
+  try { orden = JSON.parse(guardado ?? localStorage.getItem(`planilla-cols2-${tipo}`) ?? '[]'); } catch (e) { orden = []; }
   orden = (Array.isArray(orden) ? orden : []).filter(k => claves.includes(k));
   claves.forEach(k => { if (!orden.includes(k)) orden.push(k); }); // columnas nuevas van al final
   return orden;
@@ -415,8 +415,17 @@ export function moverColumna(orden, desde, hasta) {
   o.splice(j, 0, desde);
   return o;
 }
+// Mueve una columna un lugar a la izquierda (-1) o a la derecha (+1)
+export function moverUnLugar(orden, k, dir) {
+  const o = orden.slice();
+  const i = o.indexOf(k), j = i + dir;
+  if (i < 0 || j < 0 || j >= o.length) return o;
+  [o[i], o[j]] = [o[j], o[i]];
+  return o;
+}
+const colElegida = { bhi: null, pib: null };
 function guardarOrden(tipo, orden) {
-  try { localStorage.setItem(`planilla-cols-${tipo}`, JSON.stringify(orden)); } catch (e) {}
+  try { localStorage.setItem(`planilla-cols2-${tipo}`, JSON.stringify(orden)); } catch (e) {}
 }
 
 function renderPlanilla(lista, tipo) {
@@ -428,8 +437,13 @@ function renderPlanilla(lista, tipo) {
   const cols = ordenColumnas(tipo).map(k => porClave[k]);
   const colgroup = `<colgroup><col style="width:42px">${cols.map(c => `<col style="width:${c.w}">`).join('')}</colgroup>`;
   const letras = `<tr class="pl-letras"><th class="pl-num"></th>${cols.map((c, i) => `<th>${LETRAS[i]}</th>`).join('')}</tr>`;
-  const cab    = `<tr class="pl-cab"><th class="pl-num">1</th>${cols.map(c =>
-    `<th draggable="true" data-col="${c.k}" title="Arrastrá para mover la columna">${c.t}</th>`).join('')}</tr>`;
+  const cab    = `<tr class="pl-cab"><th class="pl-num">1</th>${cols.map((c, i) => {
+    const elegida = colElegida[tipo] === c.k;
+    const flechas = elegida
+      ? `<div class="pl-mover"><button type="button" data-mover="-1" ${i === 0 ? 'disabled' : ''} aria-label="Mover a la izquierda">◀</button><button type="button" data-mover="1" ${i === cols.length - 1 ? 'disabled' : ''} aria-label="Mover a la derecha">▶</button></div>`
+      : '';
+    return `<th draggable="true" data-col="${c.k}" class="${elegida ? 'pl-elegida' : ''}" title="Tocá para mover la columna">${c.t}${flechas}</th>`;
+  }).join('')}</tr>`;
 
   const cuerpo = filas.map(s => {
     const cFila = colorHoja(s.color);
@@ -443,7 +457,7 @@ function renderPlanilla(lista, tipo) {
     </tr>`;
   }).join('');
   return `
-    <div class="planilla-nota">${filas.length} pedidos ${tipo.toUpperCase()} · las solicitudes anteriores siguen en la planilla de Google · arrastrá un título para mover la columna ·
+    <div class="planilla-nota">${filas.length} pedidos ${tipo.toUpperCase()} · las solicitudes anteriores siguen en la planilla de Google · tocá un título y movelo con las flechas ◀ ▶ (o arrastralo) ·
       <a href="#" data-reset-cols="${tipo}">orden original</a></div>
     <div class="planilla-wrap">
       <table class="planilla">
@@ -468,10 +482,21 @@ function activarArrastre(cont, tipo) {
       guardarOrden(tipo, moverColumna(ordenColumnas(tipo), arrastrada, th.dataset.col));
       renderCards(tipo);
     });
+    // Tocar el título: lo marca y muestra flechas para correrlo de lugar
+    th.addEventListener('click', e => {
+      const btn = e.target.closest('button[data-mover]');
+      if (btn) {
+        e.stopPropagation();
+        guardarOrden(tipo, moverUnLugar(ordenColumnas(tipo), th.dataset.col, Number(btn.dataset.mover)));
+      } else {
+        colElegida[tipo] = colElegida[tipo] === th.dataset.col ? null : th.dataset.col;
+      }
+      renderCards(tipo);
+    });
   });
   cont.querySelector(`[data-reset-cols="${tipo}"]`)?.addEventListener('click', e => {
     e.preventDefault();
-    try { localStorage.removeItem(`planilla-cols-${tipo}`); } catch (err) {}
+    try { localStorage.removeItem(`planilla-cols2-${tipo}`); } catch (err) {}
     renderCards(tipo);
   });
 }
