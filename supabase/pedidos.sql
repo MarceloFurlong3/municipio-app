@@ -87,3 +87,6 @@ create policy pedidos_modificar on pedidos for update to anon, authenticated usi
 -- Fotos: solo se pueden subir a este bucket (no borrar ni pisar)
 create policy pedidos_fotos_subir on storage.objects for insert to anon, authenticated
   with check (bucket_id = 'pedidos-fotos');
+
+-- La función del número solo la usa el trigger: nadie la puede llamar desde afuera
+revoke execute on function public.pedidos_asignar_numero() from public, anon, authenticated;
