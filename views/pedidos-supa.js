@@ -73,6 +73,14 @@ export async function cargarPedidos() {
   };
 }
 
+// Pedidos nuevos que están en el basurero
+export async function cargarEliminados() {
+  const r = await fetch(`${BASE}&select=*&eliminado=eq.true&order=id.desc`);
+  const data = await r.json().catch(() => null);
+  if (!r.ok || !Array.isArray(data)) throw new Error((data && (data.message || data.error)) || 'No se pudieron leer los pedidos nuevos eliminados');
+  return data.map(p => ({ ...aFilaVista(p), fecha_eliminacion: fechaCorta(p.fecha_eliminado) || '—' }));
+}
+
 // Acción de Cristian (mismo formato que apiPost) → cambio en Supabase
 export function cambiosPara(body) {
   const v = typeof body.valor === 'string' ? body.valor.trim() : body.valor;
@@ -93,7 +101,8 @@ export function cambiosPara(body) {
       return c;
     }
     case 'limpiarRechazo':    return { rechazo: null };
-    case 'eliminarSolicitud': return { eliminado: true };
+    case 'eliminarSolicitud': return { eliminado: true, fecha_eliminado: hoyISO() };
+    case 'recuperar':         return { eliminado: false, fecha_eliminado: null };
     default: return null;
   }
 }

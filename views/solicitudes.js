@@ -3,7 +3,7 @@
 // ══════════════════════════════════════════════════════════════════════════════
 
 import { apiFetch, apiPost, toast, esc } from '../shared.js';
-import { cargarPedidos, accionPedido } from './pedidos-supa.js';
+import { cargarPedidos, accionPedido, cargarEliminados } from './pedidos-supa.js';
 
 let dataBHI = [];
 let dataPIB = [];
@@ -819,30 +819,47 @@ window.abrirBasurero = async function() {
     </div>`;
   document.body.appendChild(overlay);
 
-  try {
-    const r = await apiPost({ action: 'getEliminadas' });
-    const lista = r.eliminadas || [];
-    const el = document.getElementById('bas-lista');
-    if (!lista.length) {
-      el.innerHTML = '<div style="text-align:center;padding:30px;color:#94a3b8">El basurero está vacío</div>';
-      return;
-    }
-    el.innerHTML = lista.map(s => `
+  // Eliminados de la planilla y de los formularios nuevos, juntos
+  const [hoja, nuevos] = await Promise.allSettled([
+    apiPost({ action: 'getEliminadas' }).then(r => { if (r.error) throw new Error(r.error); return r.eliminadas || []; }),
+    cargarEliminados(),
+  ]);
+  const el = document.getElementById('bas-lista');
+  const lista = [
+    ...(nuevos.status === 'fulfilled' ? nuevos.value : []),
+    ...(hoja.status === 'fulfilled' ? hoja.value : []),
+  ];
+  const avisos = [hoja.status === 'rejected' && 'No se pudo leer el basurero de la planilla.',
+                  nuevos.status === 'rejected' && 'No se pudo leer el basurero de los pedidos nuevos.'].filter(Boolean);
+  const htmlAvisos = avisos.length ? `<div class="aviso-carga">⚠️ ${esc(avisos.join(' '))}</div>` : '';
+  if (!lista.length) {
+    el.innerHTML = htmlAvisos + (avisos.length === 2
+      ? '<div style="color:#ef4444;padding:20px">Error al cargar</div>'
+      : '<div style="text-align:center;padding:30px;color:#94a3b8">El basurero está vacío</div>');
+    return;
+  }
+  el.innerHTML = htmlAvisos + lista.map(s => `
       <div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:8px">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
-          <span style="font-size:14px;font-weight:800;color:#0b1b35">${s.id}</span>
-          <span style="font-size:10px;color:#94a3b8">Eliminado: ${s.fecha_eliminacion}</span>
+          <span style="font-size:14px;font-weight:800;color:#0b1b35">${esc(s.id)}${s.origen === 'supa' ? ' <span style="font-size:10px;color:#16a34a">NUEVO</span>' : ''}</span>
+          <span style="font-size:10px;color:#94a3b8">Eliminado: ${esc(s.fecha_eliminacion)}</span>
         </div>
-        <div style="font-size:12px;color:#334155">RI: ${s.ri||'—'} · ${s.oficina||'—'}</div>
-        <div style="font-size:11px;color:#64748b;margin-top:4px">${s.detalle||''}</div>
-        <button onclick="window._recuperar(${s.fila_bas})"
+        <div style="font-size:12px;color:#334155">RI: ${esc(s.ri||'—')} · ${esc(s.oficina||'—')}</div>
+        <div style="font-size:11px;color:#64748b;margin-top:4px">${esc(s.detalle||'')}</div>
+        <button onclick="${s.origen === 'supa' ? `window._recuperarNuevo(${Number(s.supaId)})` : `window._recuperar(${Number(s.fila_bas)})`}"
           style="margin-top:10px;width:100%;padding:8px;background:#dcfce7;color:#166534;border:none;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">
           ↩ Recuperar
         </button>
       </div>`).join('');
-  } catch(e) {
-    document.getElementById('bas-lista').innerHTML = '<div style="color:#ef4444;padding:20px">Error al cargar</div>';
-  }
+};
+
+window._recuperarNuevo = async function(supaId) {
+  if (!confirm('¿Recuperar este pedido?')) return;
+  const r = await accionPedido(supaId, { action: 'recuperar' });
+  if (r.error) { toast('❌ ' + r.error, 'err'); return; }
+  toast('✅ Pedido recuperado', 'ok');
+  document.getElementById('bas-overlay')?.remove();
+  await cargar(true);
 };
 
 window._recuperar = async function(fila_bas) {

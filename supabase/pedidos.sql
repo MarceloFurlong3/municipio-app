@@ -47,7 +47,8 @@ create table if not exists pedidos (
   fecha_iniciado   date,
   fecha_aprobado   date,
   fecha_fisico     date,
-  eliminado        boolean not null default false
+  eliminado        boolean not null default false,
+  fecha_eliminado  date              -- cuándo se mandó al basurero
 );
 
 -- Asigna el número al insertar, sin saltos ni repetidos aunque entren dos a la vez
