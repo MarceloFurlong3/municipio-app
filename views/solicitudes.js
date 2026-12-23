@@ -23,15 +23,6 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('buscar-pib').addEventListener('input', () => renderCards('pib'));
   document.getElementById('filtro-estado-bhi').addEventListener('change', () => renderCards('bhi'));
   document.getElementById('filtro-estado-pib').addEventListener('change', () => renderCards('pib'));
-  ['bhi','pib'].forEach(t => {
-    try {
-      const guardada = localStorage.getItem(`orden-${t}`);
-      const sel = document.getElementById(`orden-${t}`);
-      if (guardada && sel && [...sel.options].some(o => o.value === guardada)) sel.value = guardada;
-    } catch(e) {}
-  });
-  document.getElementById('orden-bhi').addEventListener('change', () => renderCards('bhi'));
-  document.getElementById('orden-pib').addEventListener('change', () => renderCards('pib'));
 
   document.getElementById('modal-bg').addEventListener('click', e => {
     if (e.target === document.getElementById('modal-bg')) cerrarModal();
@@ -335,8 +326,8 @@ function renderCards(tipo) {
     return;
   }
 
-  const orden = (document.getElementById(`orden-${tipo}`)?.value) || (tipo === 'bhi' ? 'sector' : 'estado');
-  try { localStorage.setItem(`orden-${tipo}`, orden); } catch(e) {}
+  // Siempre vista planilla (pedido de Marcelo 23/12: sin tarjetas)
+  const orden = 'planilla';
   document.getElementById(`panel-${tipo}`)?.classList.toggle('modo-planilla', orden === 'planilla');
   if (orden === 'planilla') {
     cont.innerHTML = htmlAviso() + renderPlanilla(lista, tipo);
