@@ -23,7 +23,7 @@ create table if not exists pedidos (
   sector           text not null,
   solicitante      text not null,
   ri               text not null,
-  ot_numero        text not null,
+  ot_url           text,              -- foto o PDF de la orden de trabajo
   ot_ris           text[] not null default '{}',
   vale_url         text,
   vale_ris         text[] not null default '{}',
