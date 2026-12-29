@@ -8,8 +8,18 @@
 // Toda llamada a /api lleva la clave guardada en esta compu. Los links de los
 // formularios (?form=...) no la piden: solo pueden cargar pedidos nuevos.
 (function () {
-  const K = 'talleres-clave';
+  // Una clave por área, cada una guardada en esta compu: Solicitudes y Depósito
+  const KS = { solicitudes: 'talleres-clave-sol', deposito: 'talleres-clave-dep' };
+  // Paso de la clave única anterior a la clave de su área
+  const vieja = localStorage.getItem('talleres-clave');
+  if (vieja) {
+    const rolViejo = localStorage.getItem('talleres-rol');
+    localStorage.setItem(rolViejo === 'deposito' ? KS.deposito : KS.solicitudes, vieja);
+    localStorage.removeItem('talleres-clave');
+    localStorage.removeItem('talleres-rol');
+  }
   const esForm = () => new URLSearchParams(location.search).has('form');
+  const areaActual = () => sessionStorage.getItem('rol') === 'deposito' ? 'deposito' : sessionStorage.getItem('area');
   const fetchOriginal = window.fetch.bind(window);
   window.fetch = async function (input, init) {
     init = init || {};
@@ -17,21 +27,19 @@
     const propio = url.startsWith('/api/') || url.startsWith(location.origin + '/api/');
     if (!propio) return fetchOriginal(input, init);
     const h = new Headers(init.headers || (typeof input !== 'string' ? input.headers : undefined));
-    const c = localStorage.getItem(K);
-    if (c) h.set('x-clave', c);
+    const area = areaActual();
+    const c = localStorage.getItem(area === 'deposito' ? KS.deposito : KS.solicitudes);
+    if (c && !h.has('x-clave')) h.set('x-clave', c);
     const r = await fetchOriginal(input, { ...init, headers: h });
     if (r.status === 401 && !esForm() && !url.includes('/api/clave')) {
-      const area = sessionStorage.getItem('rol') === 'deposito' ? 'deposito' : sessionStorage.getItem('area');
-      if (area === 'solicitudes' || area === 'deposito') { localStorage.removeItem(K); localStorage.removeItem('talleres-rol'); window.pedirClave(area); }
+      if (area === 'solicitudes' || area === 'deposito') { localStorage.removeItem(KS[area]); window.pedirClave(area); }
     }
     return r;
   };
 
-  // Solicitudes pide la clave de Solicitudes; Depósito acepta la de Depósito o la de Solicitudes
+  // Cada área abre solo con su propia clave
   window.claveSirve = function (area) {
-    const rol = localStorage.getItem('talleres-rol');
-    if (!localStorage.getItem(K)) return false;
-    return area === 'deposito' ? (rol === 'admin' || rol === 'deposito') : rol === 'admin';
+    return !!localStorage.getItem(area === 'deposito' ? KS.deposito : KS.solicitudes);
   };
 
   window.pedirClave = function (area) {
@@ -67,8 +75,8 @@
       if (!r.ok) { err.textContent = 'Esa clave no es correcta.'; inp.select(); return; }
       const { rol } = await r.json();
       if (area === 'solicitudes' && rol !== 'admin') { err.textContent = 'Esa es la clave de Depósito, no la de Solicitudes.'; inp.select(); return; }
-      localStorage.setItem(K, c);
-      localStorage.setItem('talleres-rol', rol);
+      if (area === 'deposito' && rol !== 'deposito') { err.textContent = 'Esa es la clave de Solicitudes, no la de Depósito.'; inp.select(); return; }
+      localStorage.setItem(KS[area], c);
       // Recarga para que el área lea sus datos con la clave
       if (!sessionStorage.getItem('rol')) sessionStorage.setItem('area', area);
       location.reload();
