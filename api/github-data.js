@@ -1,8 +1,10 @@
+import { rolDe, sinPermiso } from './_clave.js';
 const OWNER  = 'MarceloFurlong3';
 const REPO   = 'municipio-app';
 const BRANCH = 'dev';
 
 export default async function handler(req, res) {
+  if (rolDe(req) !== 'admin') return sinPermiso(res, rolDe(req));
   const { tabla, order, limit, select, id, ...filters } = req.query;
   if (!tabla) return res.status(400).json({ error: 'falta tabla' });
 

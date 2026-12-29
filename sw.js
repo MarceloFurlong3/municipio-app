@@ -1,4 +1,4 @@
-const CACHE = 'municipio-app-v2';
+const CACHE = 'municipio-app-v3';
 const ASSETS = ['/', '/index.html', '/shared.js', '/views/solicitudes.js', '/views/deposito.js'];
 
 self.addEventListener('install', e => {
@@ -16,6 +16,8 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   if (e.request.url.includes('script.google.com')) return;
+  // Las respuestas de /api llevan datos con clave: nunca se guardan en el caché
+  if (new URL(e.request.url).pathname.startsWith('/api/')) return;
   // Network first — siempre intenta la red, cae al caché solo si no hay conexión
   e.respondWith(
     fetch(e.request)

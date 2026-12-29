@@ -2,6 +2,75 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
+
+<script>
+// ── Clave de la app (29/12/2026) ─────────────────────────────────────────────
+// Toda llamada a /api lleva la clave guardada en esta compu. Los links de los
+// formularios (?form=...) no la piden: solo pueden cargar pedidos nuevos.
+(function () {
+  const K = 'talleres-clave';
+  const esForm = () => new URLSearchParams(location.search).has('form');
+  const fetchOriginal = window.fetch.bind(window);
+  window.fetch = async function (input, init) {
+    init = init || {};
+    const url = typeof input === 'string' ? input : input.url;
+    const propio = url.startsWith('/api/') || url.startsWith(location.origin + '/api/');
+    if (!propio) return fetchOriginal(input, init);
+    const h = new Headers(init.headers || (typeof input !== 'string' ? input.headers : undefined));
+    const c = localStorage.getItem(K);
+    if (c) h.set('x-clave', c);
+    const r = await fetchOriginal(input, { ...init, headers: h });
+    if (r.status === 401 && !esForm() && !url.includes('/api/clave')) { localStorage.removeItem(K); window.pedirClave(); }
+    return r;
+  };
+
+  window.pedirClave = function () {
+    if (esForm() || document.getElementById('clave-overlay')) return;
+    const o = document.createElement('div');
+    o.id = 'clave-overlay';
+    o.innerHTML = `
+      <form id="clave-form" autocomplete="off">
+        <div class="clave-logo">MU</div>
+        <div class="clave-titulo">Taller Municipal</div>
+        <label for="clave-inp">Clave</label>
+        <input type="password" id="clave-inp" autocomplete="current-password">
+        <div id="clave-err"></div>
+        <button type="submit">Entrar</button>
+      </form>`;
+    document.body.appendChild(o);
+    const inp = o.querySelector('#clave-inp');
+    setTimeout(() => inp.focus(), 50);
+    o.querySelector('#clave-form').addEventListener('submit', async e => {
+      e.preventDefault();
+      const c = inp.value.trim();
+      if (!c) return;
+      const r = await fetchOriginal('/api/clave', { headers: { 'x-clave': c } });
+      if (!r.ok) { o.querySelector('#clave-err').textContent = 'Esa clave no es correcta.'; inp.select(); return; }
+      const { rol } = await r.json();
+      localStorage.setItem(K, c);
+      localStorage.setItem('talleres-rol', rol);
+      // Con la clave de Depósito la app entra directo a Depósito
+      if (rol === 'deposito') sessionStorage.setItem('rol', 'deposito'); else sessionStorage.removeItem('rol');
+      location.replace(location.pathname);
+    });
+  };
+
+  if (!esForm()) {
+    if (!localStorage.getItem(K)) document.addEventListener('DOMContentLoaded', window.pedirClave);
+    else if (localStorage.getItem('talleres-rol') === 'deposito') sessionStorage.setItem('rol', 'deposito');
+  }
+})();
+</script>
+<style>
+  #clave-overlay { position: fixed; inset: 0; z-index: 9999; background: #0b1b35; display: flex; align-items: center; justify-content: center; }
+  #clave-form { background: #fff; border-radius: 14px; padding: 28px 24px; width: min(320px, 90vw); display: flex; flex-direction: column; gap: 8px; font-family: inherit; }
+  #clave-form .clave-logo { font-weight: 800; font-size: 26px; color: #0b1b35; text-align: center; }
+  #clave-form .clave-titulo { text-align: center; color: #64748b; font-size: 13px; margin-bottom: 8px; }
+  #clave-form label { font-size: 12px; font-weight: 700; color: #334155; }
+  #clave-form input { padding: 10px 12px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 15px; }
+  #clave-form button { margin-top: 6px; padding: 11px; border: 0; border-radius: 8px; background: #1a73e8; color: #fff; font-weight: 700; font-size: 15px; cursor: pointer; }
+  #clave-err { color: #dc2626; font-size: 12px; min-height: 14px; }
+</style>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0b1b35">
   <title>Taller Municipal — Bahía Blanca</title>

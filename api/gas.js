@@ -1,3 +1,4 @@
+import { rolDe, sinPermiso } from './_clave.js';
 // ── Google Sheets API via Service Account ─────────────────────────────────────
 // Sin GAS, sin permisos que se resetean. La Service Account siempre tiene acceso.
 
@@ -323,14 +324,19 @@ async function enviarMail(dest, asunto, htmlBody) {
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-clave');
   if (req.method === 'OPTIONS') return res.status(200).end();
+
+  // Clave: Depósito solo puede leer lo de Depósito; lo demás es de administración
+  const rol = rolDe(req);
+  const soloDeposito = req.method === 'GET' && req.query.action === 'getDeposito';
+  if (!rol || (rol === 'deposito' && !soloDeposito)) return sinPermiso(res, rol);
 
   try {
     const sheets = getSheets();
 
     if (req.method === 'GET') {
-      res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=120');
+      res.setHeader('Cache-Control', 'private, no-store'); // con clave: el CDN no debe guardar respuestas
       const { action, id } = req.query;
       if (action === 'getSolicitudes') return res.json(await getSolicitudes(sheets));
       if (action === 'getSolicitud')   return res.json({ error: 'No implementado aún' });
