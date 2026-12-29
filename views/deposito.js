@@ -175,7 +175,6 @@ function getHTML() { return `
         <option value="">Todos los estados</option>
         <option value="Pendiente">Pendiente</option>
         <option value="Iniciado">Iniciado</option>
-        <option value="aprobado">Aprobado</option>
         <option value="pase a fisico">Pase a Físico</option>
       </select>
       <select class="dep-search" id="dep-filtro-seccion" style="margin-bottom:0;padding:10px 10px;max-width:200px">

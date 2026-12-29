@@ -392,8 +392,7 @@ const COLS_PLANILLA = [
   { k: 'estado',       t: 'ESTADO',             w: '5%',  td: s => `<td>${plDrop(s.estado_flujo)}</td>` },
   { k: 'rechazo',      t: 'Rechazos',           w: '5%',  td: s => `<td>${plDrop(s.rechazo)}</td>` },
   { k: 'oc',           t: 'Orden de Compra',    w: '8%',  td: s => `<td>${esc(s.oc)}</td>` },
-  { k: 'aprobado',     t: 'APROBACION CARGA',   w: '5%',  td: s => `<td><span class="pl-check ${s.aprobado ? 'si' : ''}"></span></td>` },
-  { k: 'detalle',      t: 'DETALLE DE PEDIDO',  w: '16%', td: s => `<td>${esc(s.detalle)}</td>` },
+  { k: 'detalle',      t: 'DETALLE DE PEDIDO',  w: '21%', td: s => `<td>${esc(s.detalle)}</td>` },
   { k: 'observaciones',t: 'observaciones',      w: '6%',  td: s => `<td>${esc(s.observaciones)}</td>` },
 ];
 const LETRAS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -534,10 +533,6 @@ function abrirModal(fila, tipo) {
       <div class="modal-field">
         <div class="modal-label">Estado</div>
         <div class="modal-val"><span class="card-estado ${getEstadoClass(sol.estado_flujo||sol.estado)}">${getEstadoLabel(sol.estado_flujo||sol.estado)}</span></div>
-      </div>
-      <div class="modal-field">
-        <div class="modal-label">Aprobado</div>
-        <div class="modal-val">${sol.aprobado ? '✅ Sí' : '⏳ No'}</div>
       </div>
     </div>
 
