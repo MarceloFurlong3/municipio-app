@@ -152,6 +152,13 @@
     .area-card.dep { border-color: rgba(21,128,61,.4); }
     .area-card.dep:hover { background: rgba(21,128,61,.1); border-color: rgba(21,128,61,.6); }
     .area-card.lub { border-color: rgba(245,158,11,.4); }
+    .area-card.ped { border-color: rgba(56,189,248,.55); background: rgba(56,189,248,.08); }
+    .area-card.ped:hover { background: rgba(56,189,248,.16); border-color: rgba(56,189,248,.8); }
+    .area-ico.ped { background: rgba(56,189,248,.18); }
+    .inicio-grupo { color: rgba(255,255,255,.75); font-size: 13px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin: 10px 4px -4px; display: flex; justify-content: space-between; align-items: center; }
+    .inicio-grupo:first-child { margin-top: 0; }
+    .inicio-grupo-nota { font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: none; color: rgba(255,255,255,.45); }
+    .area-candado { font-size: 12px; opacity: .7; }
     .area-card.lub:hover { background: rgba(245,158,11,.08); border-color: rgba(245,158,11,.6); }
     .area-ico {
       width: 52px; height: 52px; border-radius: 14px;
@@ -370,11 +377,33 @@
   </div>
 
   <div class="inicio-areas">
-    <div class="area-card sol" onclick="entrarArea('solicitudes')">
+    <div class="inicio-grupo">Hacer un pedido</div>
+
+    <div class="area-card ped" onclick="entrarArea('servicio')">
+      <div class="area-ico ped">🔧</div>
+      <div class="area-info">
+        <div class="area-nombre">Pedido de una oficina</div>
+        <div class="area-desc">Arreglo, repuestos o service de un vehículo</div>
+      </div>
+      <span class="area-arrow">›</span>
+    </div>
+
+    <div class="area-card ped" onclick="entrarArea('nuevo')">
+      <div class="area-ico ped">📝</div>
+      <div class="area-info">
+        <div class="area-nombre">Pedido de un sector del taller</div>
+        <div class="area-desc">Para los sectores del Taller Municipal</div>
+      </div>
+      <span class="area-arrow">›</span>
+    </div>
+
+    <div class="inicio-grupo">Uso del taller <span class="inicio-grupo-nota">🔒 piden clave</span></div>
+
+    <div class="area-card sol" id="card-solicitudes" onclick="entrarArea('solicitudes')">
       <div class="area-ico sol">📋</div>
       <div class="area-info">
-        <div class="area-nombre">Solicitudes</div>
-        <div class="area-desc">BHI · PIB · Flota</div>
+        <div class="area-nombre">Solicitudes <span class="area-candado">🔒</span></div>
+        <div class="area-desc">Seguimiento de todos los pedidos</div>
       </div>
       <span class="area-arrow">›</span>
     </div>
@@ -382,8 +411,8 @@
     <div class="area-card dep" onclick="entrarArea('deposito')">
       <div class="area-ico dep">📦</div>
       <div class="area-info">
-        <div class="area-nombre">Depósito</div>
-        <div class="area-desc">PIB · Flota</div>
+        <div class="area-nombre">Depósito <span class="area-candado">🔒</span></div>
+        <div class="area-desc">Pedidos de los sectores y flota</div>
       </div>
       <span class="area-arrow">›</span>
     </div>
@@ -391,26 +420,8 @@
     <div class="area-card lub" onclick="entrarArea('lubricentro')">
       <div class="area-ico lub">🛢️</div>
       <div class="area-info">
-        <div class="area-nombre">Lubricentro</div>
-        <div class="area-desc">Aceites · Service</div>
-      </div>
-      <span class="area-arrow">›</span>
-    </div>
-
-    <div class="area-card sol" onclick="entrarArea('nuevo')">
-      <div class="area-ico sol">➕</div>
-      <div class="area-info">
-        <div class="area-nombre">Solicitudes internas</div>
-        <div class="area-desc">Sectores del taller · PIB</div>
-      </div>
-      <span class="area-arrow">›</span>
-    </div>
-
-    <div class="area-card sol" onclick="entrarArea('servicio')">
-      <div class="area-ico sol">🔧</div>
-      <div class="area-info">
-        <div class="area-nombre">Solicitudes generales</div>
-        <div class="area-desc">Oficinas · mantenimiento de vehículos · BHI</div>
+        <div class="area-nombre">Lubricentro <span class="area-candado">🔒</span></div>
+        <div class="area-desc">Aceites y service</div>
       </div>
       <span class="area-arrow">›</span>
     </div>
@@ -769,7 +780,7 @@
       sessionStorage.removeItem('area');
     } else if (ROL === 'deposito') {
       // Ocultar card Solicitudes en pantalla de inicio
-      document.querySelector('.area-card.sol').style.display = 'none';
+      document.getElementById('card-solicitudes').style.display = 'none';
       // Entrar directo sin pasar por la pantalla de inicio
       document.getElementById('pantalla-inicio').style.display = 'none';
       document.getElementById('pantalla-app').classList.add('visible');
