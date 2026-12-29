@@ -8,8 +8,8 @@
 // Toda llamada a /api lleva la clave guardada en esta compu. Los links de los
 // formularios (?form=...) no la piden: solo pueden cargar pedidos nuevos.
 (function () {
-  // Una clave por área, cada una guardada en esta compu: Solicitudes y Depósito
-  const KS = { solicitudes: 'talleres-clave-sol', deposito: 'talleres-clave-dep' };
+  // Una clave por área, cada una guardada en esta compu: Solicitudes, y Depósito (también abre Lubricentro)
+  const KS = { solicitudes: 'talleres-clave-sol', deposito: 'talleres-clave-dep', lubricentro: 'talleres-clave-dep' };
   // Paso de la clave única anterior a la clave de su área
   const vieja = localStorage.getItem('talleres-clave');
   if (vieja) {
@@ -28,29 +28,29 @@
     if (!propio) return fetchOriginal(input, init);
     const h = new Headers(init.headers || (typeof input !== 'string' ? input.headers : undefined));
     const area = areaActual();
-    const c = localStorage.getItem(area === 'deposito' ? KS.deposito : KS.solicitudes);
+    const c = localStorage.getItem(KS[area] || KS.solicitudes);
     if (c && !h.has('x-clave')) h.set('x-clave', c);
     const r = await fetchOriginal(input, { ...init, headers: h });
     if (r.status === 401 && !esForm() && !url.includes('/api/clave')) {
-      if (area === 'solicitudes' || area === 'deposito') { localStorage.removeItem(KS[area]); window.pedirClave(area); }
+      if (KS[area]) { localStorage.removeItem(KS[area]); window.pedirClave(area); }
     }
     return r;
   };
 
   // Cada área abre solo con su propia clave
   window.claveSirve = function (area) {
-    return !!localStorage.getItem(area === 'deposito' ? KS.deposito : KS.solicitudes);
+    return !!localStorage.getItem(KS[area] || KS.solicitudes);
   };
 
   window.pedirClave = function (area) {
     if (esForm() || document.getElementById('clave-overlay')) return;
-    area = area === 'deposito' ? 'deposito' : 'solicitudes';
+    area = (area === 'deposito' || area === 'lubricentro') ? area : 'solicitudes';
     const o = document.createElement('div');
     o.id = 'clave-overlay';
     o.innerHTML = `
       <form id="clave-form" autocomplete="off">
         <div class="clave-logo">MU</div>
-        <div class="clave-titulo">${area === 'deposito' ? 'Depósito' : 'Solicitudes'}</div>
+        <div class="clave-titulo">${{ deposito: 'Depósito', lubricentro: 'Lubricentro' }[area] || 'Solicitudes'}</div>
         <label for="clave-inp">Clave</label>
         <input type="password" id="clave-inp" autocomplete="current-password">
         <div id="clave-err"></div>
@@ -75,7 +75,7 @@
       if (!r.ok) { err.textContent = 'Esa clave no es correcta.'; inp.select(); return; }
       const { rol } = await r.json();
       if (area === 'solicitudes' && rol !== 'admin') { err.textContent = 'Esa es la clave de Depósito, no la de Solicitudes.'; inp.select(); return; }
-      if (area === 'deposito' && rol !== 'deposito') { err.textContent = 'Esa es la clave de Solicitudes, no la de Depósito.'; inp.select(); return; }
+      if (area !== 'solicitudes' && rol !== 'deposito') { err.textContent = 'Esa es la clave de Solicitudes. Acá va la de Depósito.'; inp.select(); return; }
       localStorage.setItem(KS[area], c);
       // Recarga para que el área lea sus datos con la clave
       if (!sessionStorage.getItem('rol')) sessionStorage.setItem('area', area);
@@ -657,8 +657,8 @@
   }
 
   window.entrarArea = function(area) {
-    // Clave solo al entrar a Solicitudes o Depósito
-    if ((area === 'solicitudes' || area === 'deposito') && !window.claveSirve(area)) { window.pedirClave(area); return; }
+    // Clave solo al entrar a Solicitudes, Depósito o Lubricentro
+    if (['solicitudes', 'deposito', 'lubricentro'].includes(area) && !window.claveSirve(area)) { window.pedirClave(area); return; }
     sessionStorage.setItem('area', area);
     document.getElementById('pantalla-inicio').style.display = 'none';
     document.getElementById('pantalla-app').classList.add('visible');
