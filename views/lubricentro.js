@@ -4,43 +4,30 @@
 // ══════════════════════════════════════════════════════════════════════════════
 
 const ACEITES_DEFAULT = [
-  { id:1,  nombre:'15-W40',        desc:'Multigrado para motores diésel de vehículos pesados',             estado:'critico', cantidad:1  },
-  { id:2,  nombre:'SAE 20',        desc:'Monogrado para motores que requieren baja viscosidad',             estado:'normal',  cantidad:3  },
-  { id:3,  nombre:'BP 46',         desc:'Hidráulico para sistemas con bombas, cilindros y elevadores',      estado:'normal',  cantidad:2  },
-  { id:4,  nombre:'Hidráulico 68', desc:'Hidráulico de alta viscosidad para equipos pesados',               estado:'critico', cantidad:1  },
-  { id:5,  nombre:'10W40',         desc:'Multigrado para motores nafteros y diésel livianos',               estado:'normal',  cantidad:2  },
-  { id:6,  nombre:'SAE 30',        desc:'Monogrado para motores, compresores y bombas de agua',             estado:'normal',  cantidad:9  },
-  { id:7,  nombre:'Refrigeración', desc:'Líquido para radiadores y sistemas de enfriamiento de motores',    estado:'normal',  cantidad:3  },
-  { id:8,  nombre:'SAE 50',        desc:'Alta viscosidad para motores pesados de trabajo intensivo',        estado:'normal',  cantidad:5  },
-  { id:9,  nombre:'UNITRACTOR 30', desc:'Aceite universal para tractores, caja y transmisión',              estado:'normal',  cantidad:4  },
-  { id:10, nombre:'85-140',        desc:'Para engranajes, diferenciales y cajas de cambio manuales',        estado:'normal',  cantidad:3  },
-  { id:11, nombre:'Grasa',         desc:'Lubricante semisólido para rodamientos, bocines y articulaciones', estado:'normal',  cantidad:1  },
-  { id:12, nombre:'ATF',           desc:'Para transmisiones automáticas y dirección hidráulica',            estado:'critico', cantidad:3  },
-  { id:13, nombre:'AGUA',          desc:'Agua destilada para baterías, radiadores y niveles',               estado:'normal',  cantidad:30 },
+  { id:1,  nombre:'15-W40',        desc:'Multigrado para motores diésel de vehículos pesados',             estado:'critico', cantidad:0  },
+  { id:2,  nombre:'SAE 20',        desc:'Monogrado para motores que requieren baja viscosidad',             estado:'critico',  cantidad:0  },
+  { id:3,  nombre:'BP 46',         desc:'Hidráulico para sistemas con bombas, cilindros y elevadores',      estado:'critico',  cantidad:0  },
+  { id:4,  nombre:'Hidráulico 68', desc:'Hidráulico de alta viscosidad para equipos pesados',               estado:'critico', cantidad:0  },
+  { id:5,  nombre:'10W40',         desc:'Multigrado para motores nafteros y diésel livianos',               estado:'critico',  cantidad:0  },
+  { id:6,  nombre:'SAE 30',        desc:'Monogrado para motores, compresores y bombas de agua',             estado:'critico',  cantidad:0  },
+  { id:7,  nombre:'Refrigeración', desc:'Líquido para radiadores y sistemas de enfriamiento de motores',    estado:'critico',  cantidad:0  },
+  { id:8,  nombre:'SAE 50',        desc:'Alta viscosidad para motores pesados de trabajo intensivo',        estado:'critico',  cantidad:0  },
+  { id:9,  nombre:'UNITRACTOR 30', desc:'Aceite universal para tractores, caja y transmisión',              estado:'critico',  cantidad:0  },
+  { id:10, nombre:'85-140',        desc:'Para engranajes, diferenciales y cajas de cambio manuales',        estado:'critico',  cantidad:0  },
+  { id:11, nombre:'Grasa',         desc:'Lubricante semisólido para rodamientos, bocines y articulaciones', estado:'critico',  cantidad:0  },
+  { id:12, nombre:'ATF',           desc:'Para transmisiones automáticas y dirección hidráulica',            estado:'critico', cantidad:0  },
+  { id:13, nombre:'AGUA',          desc:'Agua destilada para baterías, radiadores y niveles',               estado:'critico',  cantidad:0 },
 ];
 
+// 29/12/2026: Marcelo arranca el service de cero
 const SERVICE_DEFAULT = [
-  { id:1,  fecha:'2026-05-19', ri:'B394', modelo:'Peugeot Boxer', dep:'Políticas Sociales 510', nota:'',                        estado:'pendiente' },
-  { id:2,  fecha:'2026-06-04', ri:'V334', modelo:'Trafic',         dep:'Sonosis',                nota:'',                        estado:'pendiente' },
-  { id:3,  fecha:'2026-06-04', ri:'B334', modelo:'Trafic',         dep:'',                       nota:'',                        estado:'pendiente' },
-  { id:4,  fecha:'2026-06-22', ri:'A777', modelo:'Foton',          dep:'Espacios Públicos',      nota:'',                        estado:'pendiente' },
-  { id:5,  fecha:'2026-06-29', ri:'V526', modelo:'',               dep:'',                       nota:'',                        estado:'pendiente' },
-  { id:6,  fecha:'2026-07-06', ri:'C723', modelo:'',               dep:'',                       nota:'',                        estado:'pendiente' },
-  { id:7,  fecha:'2026-07-08', ri:'T548', modelo:'S10',            dep:'',                       nota:'',                        estado:'pendiente' },
-  { id:8,  fecha:'2026-07-14', ri:'V394', modelo:'Iveco Daily',    dep:'',                       nota:'',                        estado:'pendiente' },
-  { id:9,  fecha:'2026-07-14', ri:'T738', modelo:'',               dep:'Residuos',               nota:'',                        estado:'pendiente' },
-  { id:10, fecha:'2026-07-15', ri:'T290', modelo:'MWM',            dep:'',                       nota:'Daniel Fernández filtros', estado:'pendiente' },
-  { id:11, fecha:'2026-07-17', ri:'T284', modelo:'',               dep:'',                       nota:'',                        estado:'pendiente' },
-  { id:12, fecha:'2026-07-23', ri:'A457', modelo:'',               dep:'',                       nota:'',                        estado:'pendiente' },
-  { id:13, fecha:'2026-07-30', ri:'T564', modelo:'',               dep:'',                       nota:'',                        estado:'pendiente' },
-  { id:14, fecha:'2026-08-03', ri:'A644', modelo:'Corsa',          dep:'',                       nota:'',                        estado:'pendiente' },
 ];
 
 
 const ACEITES_KEY = 'inventario_aceites';
-const ACEITES_VER = 'v4';
+const ACEITES_VER = 'v5';   // v5 (29/12/2026): aceites en 0 en todas las compus
 const SERVICE_KEY = 'lubricentro_service';
-const SERVICE_VER = 'v1';
+const SERVICE_VER = 'v2';   // v2 (29/12/2026): service vacío en todas las compus
 const PASSWORD    = 'toro';
 
 let aceites     = [];
@@ -55,6 +42,7 @@ function cargarAceites() {
   try {
     if (localStorage.getItem('inventario_version') !== ACEITES_VER) {
       localStorage.removeItem(ACEITES_KEY);
+      localStorage.removeItem('inventario_fecha');
       localStorage.setItem('inventario_version', ACEITES_VER);
     }
     const s = localStorage.getItem(ACEITES_KEY);
