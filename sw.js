@@ -1,4 +1,4 @@
-const CACHE = 'municipio-app-v3';
+const CACHE = 'municipio-app-v4';
 const ASSETS = ['/', '/index.html', '/shared.js', '/views/solicitudes.js', '/views/deposito.js'];
 
 self.addEventListener('install', e => {
