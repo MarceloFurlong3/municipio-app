@@ -20,45 +20,60 @@
     const c = localStorage.getItem(K);
     if (c) h.set('x-clave', c);
     const r = await fetchOriginal(input, { ...init, headers: h });
-    if (r.status === 401 && !esForm() && !url.includes('/api/clave')) { localStorage.removeItem(K); window.pedirClave(); }
+    if (r.status === 401 && !esForm() && !url.includes('/api/clave')) {
+      const area = sessionStorage.getItem('rol') === 'deposito' ? 'deposito' : sessionStorage.getItem('area');
+      if (area === 'solicitudes' || area === 'deposito') { localStorage.removeItem(K); localStorage.removeItem('talleres-rol'); window.pedirClave(area); }
+    }
     return r;
   };
 
-  window.pedirClave = function () {
+  // Solicitudes pide la clave de Solicitudes; Depósito acepta la de Depósito o la de Solicitudes
+  window.claveSirve = function (area) {
+    const rol = localStorage.getItem('talleres-rol');
+    if (!localStorage.getItem(K)) return false;
+    return area === 'deposito' ? (rol === 'admin' || rol === 'deposito') : rol === 'admin';
+  };
+
+  window.pedirClave = function (area) {
     if (esForm() || document.getElementById('clave-overlay')) return;
+    area = area === 'deposito' ? 'deposito' : 'solicitudes';
     const o = document.createElement('div');
     o.id = 'clave-overlay';
     o.innerHTML = `
       <form id="clave-form" autocomplete="off">
         <div class="clave-logo">MU</div>
-        <div class="clave-titulo">Taller Municipal</div>
+        <div class="clave-titulo">${area === 'deposito' ? 'Depósito' : 'Solicitudes'}</div>
         <label for="clave-inp">Clave</label>
         <input type="password" id="clave-inp" autocomplete="current-password">
         <div id="clave-err"></div>
         <button type="submit">Entrar</button>
+        <button type="button" id="clave-volver" class="clave-volver">Volver</button>
       </form>`;
     document.body.appendChild(o);
     const inp = o.querySelector('#clave-inp');
     setTimeout(() => inp.focus(), 50);
+    o.querySelector('#clave-volver').addEventListener('click', () => {
+      o.remove();
+      sessionStorage.removeItem('area');
+      const ini = document.getElementById('pantalla-inicio');
+      if (ini && !sessionStorage.getItem('rol')) { ini.style.display = 'flex'; document.getElementById('pantalla-app')?.classList.remove('visible'); }
+    });
     o.querySelector('#clave-form').addEventListener('submit', async e => {
       e.preventDefault();
       const c = inp.value.trim();
       if (!c) return;
       const r = await fetchOriginal('/api/clave', { headers: { 'x-clave': c } });
-      if (!r.ok) { o.querySelector('#clave-err').textContent = 'Esa clave no es correcta.'; inp.select(); return; }
+      const err = o.querySelector('#clave-err');
+      if (!r.ok) { err.textContent = 'Esa clave no es correcta.'; inp.select(); return; }
       const { rol } = await r.json();
+      if (area === 'solicitudes' && rol !== 'admin') { err.textContent = 'Esa es la clave de Depósito, no la de Solicitudes.'; inp.select(); return; }
       localStorage.setItem(K, c);
       localStorage.setItem('talleres-rol', rol);
-      // Con la clave de Depósito la app entra directo a Depósito
-      if (rol === 'deposito') sessionStorage.setItem('rol', 'deposito'); else sessionStorage.removeItem('rol');
-      location.replace(location.pathname);
+      // Recarga para que el área lea sus datos con la clave
+      if (!sessionStorage.getItem('rol')) sessionStorage.setItem('area', area);
+      location.reload();
     });
   };
-
-  if (!esForm()) {
-    if (!localStorage.getItem(K)) document.addEventListener('DOMContentLoaded', window.pedirClave);
-    else if (localStorage.getItem('talleres-rol') === 'deposito') sessionStorage.setItem('rol', 'deposito');
-  }
 })();
 </script>
 <style>
@@ -70,6 +85,7 @@
   #clave-form input { padding: 10px 12px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 15px; }
   #clave-form button { margin-top: 6px; padding: 11px; border: 0; border-radius: 8px; background: #1a73e8; color: #fff; font-weight: 700; font-size: 15px; cursor: pointer; }
   #clave-err { color: #dc2626; font-size: 12px; min-height: 14px; }
+  #clave-form .clave-volver { background: transparent; color: #64748b; border: 1.5px solid #e2e8f0; margin-top: 0; }
 </style>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0b1b35">
@@ -458,7 +474,7 @@
   </div>
 
   <!-- DEPÓSITO -->
-  <div class="content" id="panel-deposito"></div>
+  <div class="content modo-planilla" id="panel-deposito"></div>
 
   <!-- FLOTA -->
   <div class="content" id="panel-flota"></div>
@@ -633,6 +649,8 @@
   }
 
   window.entrarArea = function(area) {
+    // Clave solo al entrar a Solicitudes o Depósito
+    if ((area === 'solicitudes' || area === 'deposito') && !window.claveSirve(area)) { window.pedirClave(area); return; }
     sessionStorage.setItem('area', area);
     document.getElementById('pantalla-inicio').style.display = 'none';
     document.getElementById('pantalla-app').classList.add('visible');
@@ -750,6 +768,7 @@
       // Restaurar sección previa o ir a Depósito por defecto
       const seccion = sessionStorage.getItem('seccion-rd') || 'deposito';
       irSeccionRd(seccion);
+      if (!window.claveSirve('deposito')) window.pedirClave('deposito');
     } else {
       const area = sessionStorage.getItem('area');
       if (area) entrarArea(area);

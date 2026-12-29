@@ -20,7 +20,9 @@ export default async function handler(req, res) {
   const rol = rolDe(req);
   const esPedidos = project === 'municipio' && tabla === 'pedidos';
   const cargaFormulario = req.method === 'POST' && esPedidos && Object.keys(queryParams).length === 0;
-  if (!cargaFormulario) {
+  // Lubricentro no lleva clave: puede leer sus kits y fotos de vales
+  const lecturaLubricentro = req.method === 'GET' && project === 'nk' && ['kits_filtros', 'kits_alternativos', 'flota_fotos'].includes(tabla);
+  if (!cargaFormulario && !lecturaLubricentro) {
     if (!rol) return sinPermiso(res, '');
     if (rol === 'deposito' && esPedidos && req.method !== 'GET') return sinPermiso(res, rol);
   }

@@ -21,7 +21,7 @@ export async function montarDeposito(contenedor) {
 function getHTML() { return `
 <style>
 .dep-wrap { font-family:'Barlow',sans-serif; background:#f6f8fc; min-height:100%; padding-bottom:80px; }
-.dep-inner { max-width:1300px; margin:0 auto; }
+.dep-inner { max-width:none; margin:0; }
 
 /* TABS */
 .dep-tabs { display:flex; background:#fff; border-bottom:2px solid #e4eaf5; padding:0 16px; position:sticky; top:0; z-index:30; box-shadow:0 1px 4px rgba(15,23,42,.06); }
