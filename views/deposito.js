@@ -69,6 +69,10 @@ function getHTML() { return `
 .dep-archivo-btn { background:#e2e8f0; color:#0b1b35; border-radius:8px; padding:8px 12px; font-size:13px; font-weight:700; cursor:pointer; }
 .dep-archivo-nom { font-size:12px; color:#475569; }
 .dep-archivo input { display:none; }
+.dep-corr label .dep-corr-pedido-tag { display:inline-block; color:#fff; font-weight:800; }
+.dep-corr .dep-archivo span { display:inline-block; }
+.dep-corr .dep-archivo .dep-archivo-btn { color:#0b1b35; font-weight:700; }
+.dep-corr .dep-archivo { margin-top:4px; font-weight:500; }
 .dep-aviso { background:#fef3c7; color:#92400e; border:1px solid #fde68a; border-radius:10px; padding:10px 14px; font-size:13px; font-weight:600; margin:0 0 10px; }
 .dep-corr-fondo { position:fixed; inset:0; background:rgba(11,27,53,.55); z-index:9000; display:flex; align-items:center; justify-content:center; padding:16px; font-family:'Barlow',sans-serif; }
 .dep-corr { background:#fff; border-radius:16px; width:100%; max-width:460px; max-height:92vh; overflow:auto; padding:20px; display:flex; flex-direction:column; gap:6px; }
