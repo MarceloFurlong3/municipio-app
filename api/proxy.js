@@ -12,6 +12,15 @@ function limpiarPedido(b) {
   return { ...fila, estado: 'Pendiente', aprobado: false, eliminado: false };
 }
 
+const CAMPOS_CORRECCION = ['vale_url', 'ot_url', 'presupuesto_urls', 'detalle', 'observaciones', 'rechazo'];
+function correccionDeposito(q, b) {
+  let d; try { d = typeof b === 'string' ? JSON.parse(b) : b; } catch (e) { return false; }
+  if (!d || typeof d !== 'object' || d.rechazo !== null) return false;
+  if (!Object.keys(d).every(k => CAMPOS_CORRECCION.includes(k))) return false;
+  const claves = Object.keys(q).sort().join(',');
+  return claves === 'id,rechazo,tipo' && /^eq\.\d+$/.test(q.id) && q.tipo === 'eq.PIB' && q.rechazo === 'not.is.null';
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   const { project, path: tabla, ...queryParams } = req.query;
@@ -22,7 +31,10 @@ export default async function handler(req, res) {
   const cargaFormulario = req.method === 'POST' && esPedidos && Object.keys(queryParams).length === 0;
   if (!cargaFormulario) {
     if (!rol) return sinPermiso(res, '');
-    if (rol === 'deposito' && esPedidos && req.method !== 'GET') return sinPermiso(res, rol);
+    if (rol === 'deposito' && esPedidos && req.method !== 'GET') {
+      // Depósito solo puede corregir un PIB rechazado: archivos, detalle y observaciones, y sacarle el rechazo
+      if (req.method !== 'PATCH' || !correccionDeposito(queryParams, req.body)) return sinPermiso(res, rol);
+    }
   }
   let cuerpo = req.body;
   if (cargaFormulario && rol !== 'admin') {

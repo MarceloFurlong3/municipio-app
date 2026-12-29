@@ -123,3 +123,18 @@ export async function accionPedido(supaId, body) {
   }
   return { ok: true };
 }
+
+// Depósito corrige un pedido PIB rechazado y lo devuelve a Solicitudes sin rechazo.
+// El servidor solo deja cambiar archivos, detalle y observaciones de un PIB rechazado.
+export async function corregirRechazado(supaId, cambios) {
+  const r = await fetch(`${BASE}&id=eq.${encodeURIComponent(supaId)}&tipo=eq.PIB&rechazo=not.is.null`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' },
+    body: JSON.stringify({ ...cambios, rechazo: null }),
+  });
+  const texto = await r.text();
+  let data = null; try { data = JSON.parse(texto); } catch (e) {}
+  if (!r.ok) return { error: (data && (data.message || data.error)) || texto || 'No se pudo guardar' };
+  if (!Array.isArray(data) || !data.length) return { error: 'Ese pedido ya no figura como rechazado. Actualizá la lista.' };
+  return { ok: true };
+}

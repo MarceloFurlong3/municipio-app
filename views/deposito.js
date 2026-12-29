@@ -3,8 +3,8 @@
 // Vista Depósito: Pedidos Internos cargados + Rechazados PIB
 // ══════════════════════════════════════════════════════════════════════════════
 
-import { toast, esc } from '../shared.js';
-import { cargarPedidos } from './pedidos-supa.js';
+import { toast, esc, subirFoto } from '../shared.js';
+import { cargarPedidos, corregirRechazado } from './pedidos-supa.js';
 import { pintarPlanilla } from './solicitudes.js';
 
 let pedidosCache   = [];
@@ -51,6 +51,21 @@ function getHTML() { return `
 
 /* CARDS */
 .dep-cards { display:flex; flex-direction:column; gap:10px; }
+.dep-aviso { background:#fef3c7; color:#92400e; border:1px solid #fde68a; border-radius:10px; padding:10px 14px; font-size:13px; font-weight:600; margin:0 0 10px; }
+.dep-corr-fondo { position:fixed; inset:0; background:rgba(11,27,53,.55); z-index:9000; display:flex; align-items:center; justify-content:center; padding:16px; font-family:'Barlow',sans-serif; }
+.dep-corr { background:#fff; border-radius:16px; width:100%; max-width:460px; max-height:92vh; overflow:auto; padding:20px; display:flex; flex-direction:column; gap:6px; }
+.dep-corr-tit { font-size:20px; font-weight:800; color:#0b1b35; }
+.dep-corr-motivo { background:#fee2e2; color:#991b1b; border-radius:8px; padding:8px 10px; font-size:13px; }
+.dep-corr-sub { font-size:12px; color:#64748b; margin-bottom:4px; }
+.dep-corr label { font-size:12px; font-weight:700; color:#0b1b35; margin-top:8px; }
+.dep-corr label span { display:block; font-weight:500; color:#64748b; }
+.dep-corr textarea, .dep-corr input[type=text] { border:1.5px solid #dde3ee; border-radius:8px; padding:8px; font-family:inherit; font-size:14px; }
+.dep-corr-err { color:#dc2626; font-size:13px; min-height:16px; }
+.dep-corr-btns { display:flex; gap:8px; margin-top:6px; }
+.dep-corr-btns button { flex:1; padding:12px; border-radius:10px; border:none; font-weight:700; font-family:inherit; font-size:14px; cursor:pointer; }
+.dep-corr-no { background:#f1f5f9; color:#334155; }
+.dep-corr-si { background:#0b1b35; color:#fff; }
+.dep-corr-si:disabled { opacity:.6; }
 .dep-card { background:#fff; border-radius:14px; padding:16px 18px; border:1.5px solid #dde3ee; box-shadow:0 2px 6px rgba(15,23,42,.07); }
 .dep-card.rechazado { border-color:#fca5a5; background:#fff8f8; }
 .dep-card-hdr { display:flex; align-items:center; gap:10px; margin-bottom:12px; flex-wrap:wrap; }
@@ -180,7 +195,7 @@ function bindEventos(c) {
   c.querySelector('#dep-filtro-estado').addEventListener('change', () => renderPedidos(c));
   c.querySelector('#dep-filtro-seccion').addEventListener('change', () => renderPedidos(c));
   c.querySelector('#dep-filtro-letra').addEventListener('change', () => renderPedidos(c));
-  c.querySelector('#dep-filtro-mes').addEventListener('change', () => { renderPedidos(c); renderRechazados(c); });
+  c.querySelector('#dep-filtro-mes').addEventListener('change', e => { e.target.dataset.elegido = e.target.value; renderPedidos(c); renderRechazados(c); });
   c.querySelector('#dep-buscar-rec').addEventListener('input', () => renderRechazados(c));
 }
 
@@ -339,7 +354,9 @@ function poblarFiltros(c) {
   const actual = mesActual();
   selMes.innerHTML = '<option value="">Todos los meses</option>' +
     meses.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
-  selMes.value = meses.includes(actual) ? actual : (meses[0] || '');
+  // Arranca mostrando todos los meses, para ver también los pedidos pasados
+  const valMes = selMes.dataset.elegido;
+  selMes.value = valMes !== undefined && (valMes === '' || meses.includes(valMes)) ? valMes : '';
 
   const selSec = c.querySelector('#dep-filtro-seccion');
   const valSec = selSec.value;
@@ -368,7 +385,7 @@ function renderPedidos(c) {
     const okL = !filtroL || primeraLetraRI(p.ri) === filtroL;
     const okM = !filtroM || mesDesFecha(p.fecha) === filtroM;
     const okQ = !q || `${p.id} ${p.oficina} ${p.detalle} ${p.ri} ${p.memo_vale}`.toLowerCase().includes(q);
-    return esAnioActual(p.id) && okE && okS && okL && okM && okQ;
+    return okE && okS && okL && okM && okQ;
   });
   pintarPlanilla(c.querySelector('#dep-cards-ped'), lista, 'pib', 'dep-pib');
   if (window.lucide) lucide.createIcons();
@@ -418,10 +435,18 @@ function renderRechazados(c) {
     .filter(p => {
       const okM = !filtroM || mesDesFecha(p.fecha) === filtroM;
       const okQ = `${p.id} ${p.oficina} ${p.detalle} ${p.ri}`.toLowerCase().includes(q);
-      return esAnioActual(p.id) && okM && okQ;
+      return okM && okQ;
     })
     .sort((a, b) => fechaOrd(b.fecha).localeCompare(fechaOrd(a.fecha)));
   pintarPlanilla(c.querySelector('#dep-cards-rec'), lista, 'pib', 'dep-rec');
+  const cont = c.querySelector('#dep-cards-rec');
+  if (lista.length) cont.insertAdjacentHTML('afterbegin', '<div class="dep-aviso">Tocá un pedido rechazado para corregirlo y mandarlo de nuevo a Solicitudes.</div>');
+  cont.querySelectorAll('.fila-planilla').forEach(tr => {
+    tr.addEventListener('click', () => {
+      const p = lista.find(x => x.fila === tr.dataset.fila);
+      if (p) abrirCorreccion(p, c);
+    });
+  });
   if (window.lucide) lucide.createIcons();
 }
 
@@ -441,3 +466,96 @@ window.verificarLink = async function(e, url) {
     link.onclick = null;
   }
 };
+
+// ── CORREGIR UN RECHAZADO ─────────────────────────────────────────────────────
+// Depósito sube lo que faltaba (vale, presupuesto, OT) o corrige el detalle, y el
+// pedido vuelve a Solicitudes sin el rechazo, con una nota de lo que se corrigió.
+const MAX_PRES = 5;
+
+function hoyCorto() {
+  return new Date().toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit' });
+}
+
+function abrirCorreccion(p, c) {
+  document.getElementById('dep-corr')?.remove();
+  const motivo = p.rechazo === 'Motivo Escrito' && p.observaciones ? p.observaciones : p.rechazo;
+  const m = document.createElement('div');
+  m.id = 'dep-corr';
+  m.className = 'dep-corr-fondo';
+  m.innerHTML = `
+    <div class="dep-corr">
+      <div class="dep-corr-tit">Corregir ${esc(p.id)}</div>
+      <div class="dep-corr-motivo">⛔ Rechazado: <b>${esc(motivo)}</b></div>
+      <div class="dep-corr-sub">${esc(p.oficina || '')} · RI ${esc(p.ri || '—')}</div>
+
+      <label>Vale nuevo <span>${p.memo_vale ? 'Hoy tiene uno. Si subís otro, lo reemplaza.' : 'Hoy no tiene.'}</span></label>
+      <input type="file" id="corr-vale" accept="image/*,application/pdf">
+
+      <label>Presupuestos nuevos <span>Foto o PDF, hasta ${MAX_PRES}. ${p.presupuesto ? 'Reemplazan a los que tiene.' : 'Hoy no tiene.'}</span></label>
+      <input type="file" id="corr-pres" accept="image/*,application/pdf" multiple>
+
+      <label>Orden de trabajo nueva <span>${p.ot ? 'Si subís otra, reemplaza a la que tiene.' : 'Hoy no tiene.'}</span></label>
+      <input type="file" id="corr-ot" accept="image/*,application/pdf">
+
+      <label>Detalle del pedido</label>
+      <textarea id="corr-detalle" rows="3">${esc(p.detalle || '')}</textarea>
+
+      <label>Qué se corrigió <span>Lo va a leer Solicitudes.</span></label>
+      <input type="text" id="corr-nota" placeholder="Ej: se subió el presupuesto actualizado">
+
+      <div id="corr-err" class="dep-corr-err"></div>
+      <div class="dep-corr-btns">
+        <button type="button" id="corr-cancelar" class="dep-corr-no">Cancelar</button>
+        <button type="button" id="corr-enviar" class="dep-corr-si">Mandar corregido</button>
+      </div>
+    </div>`;
+  document.body.appendChild(m);
+  const $ = id => m.querySelector('#' + id);
+  $('corr-cancelar').onclick = () => m.remove();
+  m.addEventListener('click', e => { if (e.target === m) m.remove(); });
+
+  $('corr-enviar').onclick = async () => {
+    const vale = $('corr-vale').files[0];
+    const pres = [...$('corr-pres').files];
+    const ot = $('corr-ot').files[0];
+    const detalle = $('corr-detalle').value.trim();
+    const nota = $('corr-nota').value.trim();
+    const cambioDetalle = detalle !== (p.detalle || '').trim();
+    const err = $('corr-err');
+    if (pres.length > MAX_PRES) { err.textContent = `Son ${pres.length} presupuestos; el máximo es ${MAX_PRES}.`; return; }
+    if (!vale && !pres.length && !ot && !cambioDetalle) { err.textContent = 'Subí el archivo que faltaba o cambiá el detalle antes de mandarlo.'; return; }
+    if (!nota) { err.textContent = 'Escribí en una línea qué se corrigió.'; return; }
+    if (cambioDetalle && !detalle) { err.textContent = 'El detalle no puede quedar vacío.'; return; }
+    err.textContent = '';
+    const btn = $('corr-enviar');
+    btn.disabled = true;
+    try {
+      const carpeta = `PIB-${new Date().getFullYear()}`;
+      const ri = p.ri || 'sin-ri';
+      const cambios = {};
+      if (vale) { btn.textContent = 'Subiendo vale...'; cambios.vale_url = (await subirFoto(vale, carpeta, 'vale-' + ri)).url; }
+      if (ot)   { btn.textContent = 'Subiendo OT...';   cambios.ot_url = (await subirFoto(ot, carpeta, 'ot-' + ri)).url; }
+      if (pres.length) {
+        cambios.presupuesto_urls = [];
+        for (const [i, f] of pres.entries()) {
+          btn.textContent = `Subiendo presupuesto ${i + 1}...`;
+          cambios.presupuesto_urls.push((await subirFoto(f, carpeta, `presupuesto${i + 1}-` + ri)).url);
+        }
+      }
+      if (cambioDetalle) cambios.detalle = detalle;
+      const linea = `Corregido por Depósito ${hoyCorto()} (rechazo: ${motivo}): ${nota}`;
+      cambios.observaciones = p.observaciones ? `${p.observaciones}\n${linea}` : linea;
+      btn.textContent = 'Guardando...';
+      const r = await corregirRechazado(p.supaId, cambios);
+      if (r.error) throw new Error(r.error);
+      m.remove();
+      toast('✅ Corregido y mandado a Solicitudes', 'ok');
+      sessionStorage.removeItem(CACHE_KEY);
+      await cargar(c, false);
+    } catch (e) {
+      btn.disabled = false;
+      btn.textContent = 'Mandar corregido';
+      err.textContent = '❌ ' + e.message;
+    }
+  };
+}
