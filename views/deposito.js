@@ -3,7 +3,9 @@
 // Vista Depósito: Pedidos Internos cargados + Rechazados PIB
 // ══════════════════════════════════════════════════════════════════════════════
 
-import { apiFetch, toast, esc } from '../shared.js';
+import { toast, esc } from '../shared.js';
+import { cargarPedidos } from './pedidos-supa.js';
+import { pintarPlanilla } from './solicitudes.js';
 
 let pedidosCache   = [];
 let rechazadosCache = [];
@@ -124,7 +126,7 @@ function getHTML() { return `
     <div class="dep-hdr">
       <div>
         <div class="dep-hdr-title">Pedidos Internos</div>
-        <div class="dep-hdr-sub">Solicitudes cargadas desde el formulario PIB</div>
+        <div class="dep-hdr-sub">Pedidos de Solicitudes internas, en la misma grilla que Solicitudes</div>
       </div>
       <button class="dep-btn-refresh" id="dep-refresh">
         <i data-lucide="refresh-cw"></i> Actualizar
@@ -189,7 +191,7 @@ function switchTab(tab, c) {
   });
 }
 
-const CACHE_KEY = 'dep-cache';
+const CACHE_KEY = 'dep-cache-2';
 const CACHE_TTL = 60 * 1000; // 60 segundos
 
 // ── CARGA ─────────────────────────────────────────────────────────────────────
@@ -216,10 +218,11 @@ async function cargar(c, forzar = false) {
   }
 
   try {
-    const datos = await apiFetch('getDeposito');
-    if (datos.error) throw new Error(datos.error);
-    pedidosCache    = datos.pedidos    || [];
-    rechazadosCache = datos.rechazados || [];
+    // Desde 29/12/2026: los pedidos de los formularios nuevos (Supabase), en la misma grilla que Solicitudes
+    const { pib } = await cargarPedidos();
+    const datos = { pedidos: pib, rechazados: pib.filter(p => p.rechazo) };
+    pedidosCache    = datos.pedidos;
+    rechazadosCache = datos.rechazados;
     sessionStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), datos }));
     c.querySelector('#dep-badge-ped').textContent = pedidosCache.length;
     c.querySelector('#dep-badge-rec').textContent = rechazadosCache.length;
@@ -367,31 +370,7 @@ function renderPedidos(c) {
     const okQ = !q || `${p.id} ${p.oficina} ${p.detalle} ${p.ri} ${p.memo_vale}`.toLowerCase().includes(q);
     return esAnioActual(p.id) && okE && okS && okL && okM && okQ;
   });
-  const cont = c.querySelector('#dep-cards-ped');
-  if (!lista.length) { cont.innerHTML = '<div class="dep-empty">Sin pedidos de este año</div>'; return; }
-
-  // Ordenar de más nuevo a más viejo
-  const listaOrd = lista.slice().sort((a, b) => fechaOrd(b.fecha).localeCompare(fechaOrd(a.fecha)));
-
-  // Agrupar: Mes → Sección → Letra RI
-  const porMes = agrupar(listaOrd, p => mesDesFecha(p.fecha));
-  let html = '';
-  sortMesesDep(Object.keys(porMes)).forEach(mes => {
-    html += `<div class="dep-grupo-mes"><div class="dep-grupo-mes-lbl">📅 ${mes}</div>`;
-    const porSeccion = agrupar(porMes[mes], p => p.oficina || p.seccion || 'Sin sección');
-    Object.keys(porSeccion).sort().forEach(sec => {
-      html += `<div class="dep-grupo-sec"><div class="dep-grupo-sec-lbl">🏢 ${sec}</div>`;
-      const porRI = agrupar(porSeccion[sec], p => primeraLetraRI(p.ri));
-      Object.keys(porRI).sort().forEach(letra => {
-        html += `<div class="dep-grupo-ri"><div class="dep-grupo-ri-lbl">RI: ${letra}</div><div class="dep-cards">`;
-        porRI[letra].forEach(p => { html += cardPedido(p); });
-        html += `</div></div>`;
-      });
-      html += `</div>`;
-    });
-    html += `</div>`;
-  });
-  cont.innerHTML = html;
+  pintarPlanilla(c.querySelector('#dep-cards-ped'), lista, 'pib', 'dep-pib');
   if (window.lucide) lucide.createIcons();
 }
 
@@ -442,33 +421,7 @@ function renderRechazados(c) {
       return esAnioActual(p.id) && okM && okQ;
     })
     .sort((a, b) => fechaOrd(b.fecha).localeCompare(fechaOrd(a.fecha)));
-  const cont = c.querySelector('#dep-cards-rec');
-  if (!lista.length) { cont.innerHTML = '<div class="dep-empty">Sin rechazados de este año</div>'; return; }
-
-  cont.innerHTML = lista.map(p => `
-    <div class="dep-card rechazado">
-      <div class="dep-card-hdr">
-        <span class="dep-id">${esc(p.id)}</span>
-        <span class="dep-estado dep-est-rechazado">Rechazado</span>
-        <span class="dep-fecha">${esc(p.fecha)}</span>
-      </div>
-      <div class="dep-grid">
-        <div class="dep-field"><div class="dep-label">Oficina / Sección</div><div class="dep-val">${esc(p.oficina||'—')}</div></div>
-        <div class="dep-field"><div class="dep-label">RI</div><div class="dep-val">${esc(p.ri||'—')}</div></div>
-        <div class="dep-field full"><div class="dep-label">Vale / Memo</div>${linkOTexto(p.memo_vale, 'Vale')}</div>
-        <div class="dep-field full"><div class="dep-label">Presupuesto</div>${linkOTexto(p.presupuesto, 'Presupuesto')}</div>
-        <div class="dep-field full"><div class="dep-label">Detalle</div><div class="dep-val">${esc(p.detalle||'—')}</div></div>
-        ${p.observaciones ? `<div class="dep-field full"><div class="dep-label">Observaciones (Col N)</div>${linkOTexto(p.observaciones, 'Observaciones')}</div>` : ''}
-      </div>
-      ${p.motivo ? `<div class="dep-motivo">⚠️ Motivo de rechazo: ${esc(p.motivo === 'Motivo Escrito' ? (p.observaciones || 'Sin detalle') : p.motivo)}</div>` : ''}
-      <div class="dep-resubir">
-        <span style="font-size:11px;color:#94a3b8;font-weight:600">¿Querés resubir el vale o presupuesto?</span>
-        <a href="https://docs.google.com/forms" target="_blank" class="dep-btn-resubir">
-          <i data-lucide="upload"></i> Resubir documentación
-        </a>
-      </div>
-    </div>
-  `).join('');
+  pintarPlanilla(c.querySelector('#dep-cards-rec'), lista, 'pib', 'dep-rec');
   if (window.lucide) lucide.createIcons();
 }
 

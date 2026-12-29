@@ -333,7 +333,7 @@ function renderCards(tipo) {
   document.getElementById(`panel-${tipo}`)?.classList.toggle('modo-planilla', orden === 'planilla');
   if (orden === 'planilla') {
     cont.innerHTML = htmlAviso() + renderPlanilla(lista, tipo);
-    activarArrastre(cont, tipo);
+    activarArrastre(cont, tipo, () => renderCards(tipo));
     cont.querySelectorAll('.fila-planilla').forEach(tr => {
       tr.addEventListener('click', () => abrirModal(tr.dataset.fila, tipo));
     });
@@ -429,17 +429,17 @@ function guardarOrden(tipo, orden) {
   try { localStorage.setItem(`planilla-cols2-${tipo}`, JSON.stringify(orden)); } catch (e) {}
 }
 
-function renderPlanilla(lista, tipo) {
+function renderPlanilla(lista, tipo, claveCols = tipo) {
   // Primero las filas de la hoja (por número de fila), después los pedidos nuevos (por número)
   const clave = s => s.origen === 'supa' ? 1e9 + Number(s.supaId) : Number(s.fila);
   const filas = lista.slice().sort((a, b) => clave(a) - clave(b));
   const nNuevos = filas.filter(s => s.origen === 'supa').length;
   const porClave = Object.fromEntries(COLS_PLANILLA.map(c => [c.k, c]));
-  const cols = ordenColumnas(tipo).map(k => porClave[k]);
+  const cols = ordenColumnas(claveCols).map(k => porClave[k]);
   const colgroup = `<colgroup><col style="width:42px">${cols.map(c => `<col style="width:${c.w}">`).join('')}</colgroup>`;
   const letras = `<tr class="pl-letras"><th class="pl-num"></th>${cols.map((c, i) => `<th>${LETRAS[i]}</th>`).join('')}</tr>`;
   const cab    = `<tr class="pl-cab"><th class="pl-num">1</th>${cols.map((c, i) => {
-    const elegida = colElegida[tipo] === c.k;
+    const elegida = colElegida[claveCols] === c.k;
     const flechas = elegida
       ? `<div class="pl-mover"><button type="button" data-mover="-1" ${i === 0 ? 'disabled' : ''} aria-label="Mover a la izquierda">◀</button><button type="button" data-mover="1" ${i === cols.length - 1 ? 'disabled' : ''} aria-label="Mover a la derecha">▶</button></div>`
       : '';
@@ -459,7 +459,7 @@ function renderPlanilla(lista, tipo) {
   }).join('');
   return `
     <div class="planilla-nota">${filas.length} pedidos ${tipo.toUpperCase()} · las solicitudes anteriores siguen en la planilla de Google · tocá un título y movelo con las flechas ◀ ▶ (o arrastralo) ·
-      <a href="#" data-reset-cols="${tipo}">orden original</a></div>
+      <a href="#" data-reset-cols="${claveCols}">orden original</a></div>
     <div class="planilla-wrap">
       <table class="planilla">
         ${colgroup}
@@ -469,8 +469,15 @@ function renderPlanilla(lista, tipo) {
     </div>`;
 }
 
+// Misma grilla, solo para mirar (la usa Depósito). claveCols guarda el orden de columnas aparte.
+export function pintarPlanilla(cont, lista, tipo, claveCols) {
+  if (!lista.length) { cont.innerHTML = '<div class="dep-empty">Sin pedidos</div>'; return; }
+  cont.innerHTML = renderPlanilla(lista, tipo, claveCols);
+  activarArrastre(cont, claveCols, () => pintarPlanilla(cont, lista, tipo, claveCols));
+}
+
 // Arrastrar títulos para reordenar columnas
-function activarArrastre(cont, tipo) {
+function activarArrastre(cont, tipo, rerender = () => renderCards(tipo)) {
   let arrastrada = null;
   cont.querySelectorAll('.pl-cab th[data-col]').forEach(th => {
     th.addEventListener('dragstart', e => { arrastrada = th.dataset.col; e.dataTransfer.effectAllowed = 'move'; th.classList.add('pl-arrastrando'); });
@@ -481,7 +488,7 @@ function activarArrastre(cont, tipo) {
       e.preventDefault();
       if (!arrastrada || arrastrada === th.dataset.col) return;
       guardarOrden(tipo, moverColumna(ordenColumnas(tipo), arrastrada, th.dataset.col));
-      renderCards(tipo);
+      rerender();
     });
     // Tocar el título: lo marca y muestra flechas para correrlo de lugar
     th.addEventListener('click', e => {
@@ -492,13 +499,13 @@ function activarArrastre(cont, tipo) {
       } else {
         colElegida[tipo] = colElegida[tipo] === th.dataset.col ? null : th.dataset.col;
       }
-      renderCards(tipo);
+      rerender();
     });
   });
   cont.querySelector(`[data-reset-cols="${tipo}"]`)?.addEventListener('click', e => {
     e.preventDefault();
     try { localStorage.removeItem(`planilla-cols2-${tipo}`); } catch (err) {}
-    renderCards(tipo);
+    rerender();
   });
 }
 
