@@ -637,7 +637,7 @@
 
     if (seccion === 'deposito') {
       document.getElementById('nav-titulo').textContent = 'Depósito';
-      document.getElementById('nav-subtitulo').textContent = 'PIB · Flota';
+      document.getElementById('nav-subtitulo').textContent = 'Pedidos de los sectores y flota';
       activarPanel('panel-deposito');
       activarBtnRd('nav-rd-deposito');
       if (!depositoCargado) { depositoCargado = true; montarDeposito(document.getElementById('panel-deposito')); }
@@ -704,8 +704,9 @@
       if (!lubricentroCargado) { lubricentroCargado = true; montarLubricentro(document.getElementById('panel-lubricentro')); }
     } else {
       document.getElementById('nav-titulo').textContent = 'Depósito';
-      document.getElementById('nav-subtitulo').textContent = 'PIB · Flota';
+      document.getElementById('nav-subtitulo').textContent = 'Pedidos de los sectores y flota';
       document.getElementById('nav-dep').style.display = 'flex';
+      document.getElementById('btn-basurero').style.display = 'none';
       activarPanel('panel-deposito');
       activarBtnDep('nav-dep-deposito');
       if (!depositoCargado) { depositoCargado = true; montarDeposito(document.getElementById('panel-deposito')); }

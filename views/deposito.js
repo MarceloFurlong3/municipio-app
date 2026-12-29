@@ -7,6 +7,14 @@ import { toast, esc, subirFoto } from '../shared.js';
 import { cargarPedidos, corregirRechazado } from './pedidos-supa.js';
 import { pintarPlanilla } from './solicitudes.js';
 
+// Qué significa cada color de la grilla
+const LEYENDA = `<div class="dep-leyenda">
+  <span><i style="background:#fff;border:1px solid #cbd5e1"></i>Pendiente: todavía no lo empezaron</span>
+  <span><i style="background:rgb(245,255,176)"></i>Iniciado: ya tiene suministro</span>
+  <span><i style="background:rgb(255,215,145)"></i>Pase a Físico: tiene orden de compra, terminado</span>
+  <span><i style="background:rgb(255,63,63)"></i>Rechazado: tocalo para corregirlo</span>
+</div>`;
+
 let pedidosCache   = [];
 let rechazadosCache = [];
 
@@ -51,6 +59,16 @@ function getHTML() { return `
 
 /* CARDS */
 .dep-cards { display:flex; flex-direction:column; gap:10px; }
+.dep-leyenda { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:12px; color:#334155; margin:0 0 10px; }
+.dep-leyenda span { display:flex; align-items:center; gap:6px; }
+.dep-leyenda i { width:14px; height:14px; border-radius:3px; display:inline-block; }
+.dep-wrap .planilla .pl-drop::after { content:''; }
+.dep-corr-pedido { border:2px solid #f59e0b; background:#fffbeb; border-radius:10px; padding:8px 10px; }
+.dep-corr-pedido-tag { display:inline-block; background:#f59e0b; color:#fff; font-size:10px; font-weight:800; border-radius:6px; padding:1px 6px; margin-left:6px; }
+.dep-archivo { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.dep-archivo-btn { background:#e2e8f0; color:#0b1b35; border-radius:8px; padding:8px 12px; font-size:13px; font-weight:700; cursor:pointer; }
+.dep-archivo-nom { font-size:12px; color:#475569; }
+.dep-archivo input { display:none; }
 .dep-aviso { background:#fef3c7; color:#92400e; border:1px solid #fde68a; border-radius:10px; padding:10px 14px; font-size:13px; font-weight:600; margin:0 0 10px; }
 .dep-corr-fondo { position:fixed; inset:0; background:rgba(11,27,53,.55); z-index:9000; display:flex; align-items:center; justify-content:center; padding:16px; font-family:'Barlow',sans-serif; }
 .dep-corr { background:#fff; border-radius:16px; width:100%; max-width:460px; max-height:92vh; overflow:auto; padding:20px; display:flex; flex-direction:column; gap:6px; }
@@ -130,7 +148,7 @@ function getHTML() { return `
         Rechazados <span class="dep-badge" id="dep-badge-rec">0</span>
       </button>
     </div>
-    <select class="dep-search" id="dep-filtro-mes" style="margin-bottom:0;padding:8px 12px;font-weight:700;color:#0b1b35;border-color:#0b1b35;flex:0 0 auto">
+    <select class="dep-search" id="dep-filtro-mes" style="margin-bottom:0;padding:8px 12px;font-weight:700;color:#0b1b35;border-color:#0b1b35;flex:0 0 auto;width:auto;max-width:220px">
       <option value="">Todos los meses</option>
     </select>
   </div>
@@ -140,8 +158,8 @@ function getHTML() { return `
   <div class="dep-panel activo" id="dep-panel-pedidos">
     <div class="dep-hdr">
       <div>
-        <div class="dep-hdr-title">Pedidos Internos</div>
-        <div class="dep-hdr-sub">Pedidos de Solicitudes internas, en la misma grilla que Solicitudes</div>
+        <div class="dep-hdr-title">Pedidos de los sectores</div>
+        <div class="dep-hdr-sub">Todos los pedidos que hicieron los sectores del taller, y en qué estado están</div>
       </div>
       <button class="dep-btn-refresh" id="dep-refresh">
         <i data-lucide="refresh-cw"></i> Actualizar
@@ -172,8 +190,8 @@ function getHTML() { return `
   <div class="dep-panel" id="dep-panel-rec">
     <div class="dep-hdr">
       <div>
-        <div class="dep-hdr-title" style="color:#dc2626">Pedidos Rechazados</div>
-        <div class="dep-hdr-sub">Solicitudes PIB que fueron rechazadas</div>
+        <div class="dep-hdr-title" style="color:#dc2626">Pedidos rechazados</div>
+        <div class="dep-hdr-sub">Pedidos que Solicitudes no pudo seguir. Tocá uno para ver por qué y corregirlo.</div>
       </div>
     </div>
     <input type="search" class="dep-search" id="dep-buscar-rec" placeholder="🔍 Buscar por ID, sección, detalle...">
@@ -387,7 +405,14 @@ function renderPedidos(c) {
     const okQ = !q || `${p.id} ${p.oficina} ${p.detalle} ${p.ri} ${p.memo_vale}`.toLowerCase().includes(q);
     return okE && okS && okL && okM && okQ;
   });
-  pintarPlanilla(c.querySelector('#dep-cards-ped'), lista, 'pib', 'dep-pib');
+  const contPed = c.querySelector('#dep-cards-ped');
+  pintarPlanilla(contPed, lista, 'pib', 'dep-pib', 'Todavía no hay pedidos de los sectores');
+  if (lista.length) contPed.insertAdjacentHTML('afterbegin', LEYENDA);
+  contPed.querySelectorAll('.fila-planilla').forEach(tr => {
+    const p = lista.find(x => x.fila === tr.dataset.fila);
+    if (p && p.rechazo) tr.addEventListener('click', () => abrirCorreccion(p, c));
+    else tr.style.cursor = 'default';
+  });
   if (window.lucide) lucide.createIcons();
 }
 
@@ -438,9 +463,9 @@ function renderRechazados(c) {
       return okM && okQ;
     })
     .sort((a, b) => fechaOrd(b.fecha).localeCompare(fechaOrd(a.fecha)));
-  pintarPlanilla(c.querySelector('#dep-cards-rec'), lista, 'pib', 'dep-rec');
+  pintarPlanilla(c.querySelector('#dep-cards-rec'), lista, 'pib', 'dep-rec', 'No hay pedidos rechazados 👍');
   const cont = c.querySelector('#dep-cards-rec');
-  if (lista.length) cont.insertAdjacentHTML('afterbegin', '<div class="dep-aviso">Tocá un pedido rechazado para corregirlo y mandarlo de nuevo a Solicitudes.</div>');
+  if (lista.length) cont.insertAdjacentHTML('afterbegin', '<div class="dep-aviso">👉 Tocá un pedido para ver por qué lo rechazaron, subir lo que falta y mandarlo de nuevo.</div>');
   cont.querySelectorAll('.fila-planilla').forEach(tr => {
     tr.addEventListener('click', () => {
       const p = lista.find(x => x.fila === tr.dataset.fila);
@@ -479,6 +504,25 @@ function hoyCorto() {
 function abrirCorreccion(p, c) {
   document.getElementById('dep-corr')?.remove();
   const motivo = p.rechazo === 'Motivo Escrito' && p.observaciones ? p.observaciones : p.rechazo;
+  // El campo que pidieron va primero y resaltado
+  const pide = /presupuesto/i.test(p.rechazo) ? 'pres' : /memo|vale/i.test(p.rechazo) ? 'vale' : '';
+  const archivo = (id, titulo, ayuda, multiple) => `
+      <div class="${pide === id ? 'dep-corr-pedido' : ''}">
+        <label>${titulo}${pide === id ? '<span class="dep-corr-pedido-tag">ESTO TE PIDIERON</span>' : ''} <span>${ayuda}</span></label>
+        <label class="dep-archivo">
+          <span class="dep-archivo-btn">📎 Elegir ${multiple ? 'archivos' : 'archivo'}</span>
+          <span class="dep-archivo-nom" id="nom-${id}">Ningún archivo elegido</span>
+          <input type="file" id="corr-${id}" accept="image/*,application/pdf"${multiple ? ' multiple' : ''}>
+        </label>
+      </div>`;
+  const piezas = {
+    vale: archivo('vale', 'Vale nuevo', p.memo_vale ? 'Foto o PDF. Reemplaza al vale que tiene.' : 'Foto o PDF. Hoy no tiene vale.', false),
+    pres: archivo('pres', 'Presupuesto nuevo', `Foto o PDF, hasta ${MAX_PRES}. ${p.presupuesto ? 'Reemplaza a los que tiene.' : 'Hoy no tiene presupuesto.'}`, true),
+    ot:   archivo('ot', 'Orden de trabajo nueva', p.ot ? 'Foto o PDF. Reemplaza a la que tiene.' : 'Foto o PDF. Hoy no tiene.', false),
+  };
+  const orden = pide ? [pide, ...['vale', 'pres', 'ot'].filter(k => k !== pide)] : ['vale', 'pres', 'ot'];
+  const campos = `<div class="dep-corr-sub" style="margin-top:6px">Subí solo lo que haga falta. Lo que no toques queda como está.</div>` + orden.map(k => piezas[k]).join('');
+
   const m = document.createElement('div');
   m.id = 'dep-corr';
   m.className = 'dep-corr-fondo';
@@ -488,19 +532,12 @@ function abrirCorreccion(p, c) {
       <div class="dep-corr-motivo">⛔ Rechazado: <b>${esc(motivo)}</b></div>
       <div class="dep-corr-sub">${esc(p.oficina || '')} · RI ${esc(p.ri || '—')}</div>
 
-      <label>Vale nuevo <span>${p.memo_vale ? 'Hoy tiene uno. Si subís otro, lo reemplaza.' : 'Hoy no tiene.'}</span></label>
-      <input type="file" id="corr-vale" accept="image/*,application/pdf">
-
-      <label>Presupuestos nuevos <span>Foto o PDF, hasta ${MAX_PRES}. ${p.presupuesto ? 'Reemplazan a los que tiene.' : 'Hoy no tiene.'}</span></label>
-      <input type="file" id="corr-pres" accept="image/*,application/pdf" multiple>
-
-      <label>Orden de trabajo nueva <span>${p.ot ? 'Si subís otra, reemplaza a la que tiene.' : 'Hoy no tiene.'}</span></label>
-      <input type="file" id="corr-ot" accept="image/*,application/pdf">
+${campos}
 
       <label>Detalle del pedido</label>
       <textarea id="corr-detalle" rows="3">${esc(p.detalle || '')}</textarea>
 
-      <label>Qué se corrigió <span>Lo va a leer Solicitudes.</span></label>
+      <label>Qué corregiste <span>Una línea. La lee Cristian en Solicitudes.</span></label>
       <input type="text" id="corr-nota" placeholder="Ej: se subió el presupuesto actualizado">
 
       <div id="corr-err" class="dep-corr-err"></div>
@@ -512,6 +549,12 @@ function abrirCorreccion(p, c) {
   document.body.appendChild(m);
   const $ = id => m.querySelector('#' + id);
   $('corr-cancelar').onclick = () => m.remove();
+  ['vale', 'pres', 'ot'].forEach(k => {
+    $('corr-' + k).addEventListener('change', e => {
+      const f = [...e.target.files];
+      $('nom-' + k).textContent = f.length ? f.map(x => x.name).join(', ') : 'Ningún archivo elegido';
+    });
+  });
   m.addEventListener('click', e => { if (e.target === m) m.remove(); });
 
   $('corr-enviar').onclick = async () => {

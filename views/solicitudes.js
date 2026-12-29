@@ -470,10 +470,15 @@ function renderPlanilla(lista, tipo, claveCols = tipo) {
 }
 
 // Misma grilla, solo para mirar (la usa Depósito). claveCols guarda el orden de columnas aparte.
-export function pintarPlanilla(cont, lista, tipo, claveCols) {
-  if (!lista.length) { cont.innerHTML = '<div class="dep-empty">Sin pedidos</div>'; return; }
+export function pintarPlanilla(cont, lista, tipo, claveCols, vacio = 'Sin pedidos') {
+  if (!lista.length) { cont.innerHTML = `<div class="dep-empty">${vacio}</div>`; return; }
   cont.innerHTML = renderPlanilla(lista, tipo, claveCols);
-  activarArrastre(cont, claveCols, () => pintarPlanilla(cont, lista, tipo, claveCols));
+  // En Depósito la nota de arriba de la grilla va más simple
+  const nota = cont.querySelector('.planilla-nota');
+  if (nota && String(claveCols).startsWith('dep-')) {
+    nota.innerHTML = `${lista.length} ${lista.length === 1 ? 'pedido' : 'pedidos'} · si querés, tocá el título de una columna para correrla de lugar con ◀ ▶ · <a href="#" data-reset-cols="${claveCols}">orden original</a>`;
+  }
+  activarArrastre(cont, claveCols, () => pintarPlanilla(cont, lista, tipo, claveCols, vacio));
 }
 
 // Arrastrar títulos para reordenar columnas
